@@ -15,6 +15,7 @@
       <span id="conn" class="badge connecting">bağlanıyor</span>
     </div>
     <div class="head-actions">
+      <button id="btn-history" class="btn ghost small">📜 Geçmiş</button>
       <button id="btn-prizes" class="btn ghost small">🎁 Ödüller</button>
       <button id="btn-settings" class="icon-btn" title="Kayıt ve men listesi" aria-label="Kayıt">⚙</button>
     </div>
@@ -93,7 +94,7 @@
       </label>
 
       <label class="toggle">
-        <input type="checkbox" id="claimEnabled" checked><span class="track"></span>
+        <input type="checkbox" id="claimEnabled"><span class="track"></span>
         Kazanan onayı
       </label>
 
@@ -156,7 +157,7 @@
 
     <!-- ---------------- Kazananlar ---------------- -->
     <section class="col">
-      <h2>Kazananlar <span id="wcount">(0)</span></h2>
+      <h2>Bugünün Kazananları <span id="wcount">(0)</span></h2>
       <div class="box">
         <ul id="winners" class="list winners"></ul>
         <p id="winners-empty" class="empty">Henüz kazanan yok.</p>
@@ -185,6 +186,21 @@
         <ul id="log"></ul>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ---------------- Geçmiş penceresi ---------------- -->
+<div id="history-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Geçmiş Kazananlar</h2>
+      <button id="history-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+    <p class="hint">
+      Tüm günlerin kazananları. Panelin sağ sütunu yalnızca bugünü gösterir.
+    </p>
+    <div id="history-days"></div>
+    <p id="history-empty" class="hint center">Henüz kayıt yok.</p>
   </div>
 </div>
 

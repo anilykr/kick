@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   participants: [],
   winners: [],
-  pastWinners: [],
+  todayWinners: [],
   prizes: [],
   activePrizeId: null,
   banned: [],
@@ -116,7 +116,8 @@ $('btn-settings').onclick = () => { $('log-wrap').hidden = !$('log-wrap').hidden
 /* ---------- disari aktarim ---------- */
 
 // Yerel gun; toISOString UTC verdigi icin gece yarisi civari gun kaydirir.
-const todayLocal = () => new Date().toLocaleDateString('sv-SE');
+const localDayOf = (d) => new Date(d).toLocaleDateString('sv-SE');
+const todayLocal = () => localDayOf(Date.now());
 
 function syncExportLink() {
   const day = $('export-day').value || todayLocal();
@@ -128,6 +129,77 @@ $('export-day').value = todayLocal();
 $('export-day').max = todayLocal();
 $('export-day').addEventListener('change', syncExportLink);
 syncExportLink();
+
+// Yayin gece yarisini gecerse panel yeni gune kendiliginden gecsin.
+let currentDay = todayLocal();
+setInterval(() => {
+  const now = todayLocal();
+  if (now === currentDay) return;
+  currentDay = now;
+  $('export-day').value = now;
+  $('export-day').max = now;
+  syncExportLink();
+  renderWinners();
+  log('yeni gün başladı — kazananlar listesi sıfırlandı');
+}, 30_000);
+
+/* ---------- gecmis penceresi ---------- */
+
+const openHistory = async () => {
+  $('history-modal').hidden = false;
+  const { days } = await fetch('/api/history').then((r) => r.json());
+  renderHistory(days);
+};
+const closeHistory = () => { $('history-modal').hidden = true; };
+
+$('btn-history').onclick = openHistory;
+$('history-close').onclick = closeHistory;
+$('history-modal').addEventListener('click', (e) => {
+  if (e.target === $('history-modal')) closeHistory();
+});
+
+function renderHistory(days) {
+  $('history-empty').hidden = days.length > 0;
+
+  $('history-days').replaceChildren(
+    ...days.map(({ day, entries }) => {
+      const group = document.createElement('div');
+      group.className = 'day-group';
+
+      const head = document.createElement('div');
+      head.className = 'day-head';
+
+      const date = document.createElement('span');
+      date.className = `date${day === todayLocal() ? ' today' : ''}`;
+      date.textContent = new Date(`${day}T12:00:00`).toLocaleDateString('tr-TR', {
+        day: '2-digit', month: 'long', year: 'numeric', weekday: 'long',
+      });
+
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const dl = document.createElement('a');
+      dl.href = `/api/export.txt?day=${day}`;
+      dl.setAttribute('download', '');
+      dl.textContent = '⬇ TXT';
+      meta.append(`${entries.length} kazanan · `, dl);
+
+      head.append(date, meta);
+
+      const list = document.createElement('ul');
+      list.className = 'list winners';
+      list.append(...entries.map((e) =>
+        row({
+          gameNick: e.gameNick, kickUsername: e.kickUsername,
+          when: new Date(e.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+          prize: e.prize,
+        }),
+      ));
+
+      group.append(head, list);
+      return group;
+    }),
+  );
+}
 
 /* ---------- olay akisi ---------- */
 
@@ -146,7 +218,7 @@ function handle(e) {
       Object.assign(state, {
         participants: e.participants,
         winners: e.winners,
-        pastWinners: e.pastWinners ?? [],
+        todayWinners: e.todayWinners ?? [],
         prizes: e.prizes ?? [],
         activePrizeId: e.activePrizeId ?? null,
         banned: e.banned ?? [],
@@ -232,7 +304,7 @@ function handle(e) {
       break;
 
     case 'winner-logged':
-      state.pastWinners.unshift(e.entry);
+      state.todayWinners.unshift(e.entry);
       renderWinners();
       break;
 
@@ -461,7 +533,8 @@ function renderWinners() {
         cls: 'pending', prize: w.prize, actions: reinclude(w.username),
       }),
     ),
-    ...state.pastWinners.map((e) =>
+    // Bot gece yarisini gecerse liste kendiliginden yeni gune donsun.
+    ...state.todayWinners.filter((e) => localDayOf(e.at) === todayLocal()).map((e) =>
       row({
         gameNick: e.gameNick, kickUsername: e.kickUsername,
         when: fmtDate(e.at), prize: e.prize, actions: reinclude(e.kickUsername),
@@ -470,7 +543,7 @@ function renderWinners() {
   ];
 
   $('winners').replaceChildren(...rows);
-  $('wcount').textContent = `(${state.pastWinners.length})`;
+  $('wcount').textContent = `(${rows.length})`;
   $('winners-empty').hidden = rows.length > 0;
 }
 
@@ -519,7 +592,9 @@ $('prize-modal').addEventListener('click', (e) => {
   if (e.target === $('prize-modal')) closePrizes();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('prize-modal').hidden) closePrizes();
+  if (e.key !== 'Escape') return;
+  if (!$('prize-modal').hidden) closePrizes();
+  if (!$('history-modal').hidden) closeHistory();
 });
 
 function renderPrizes() {

@@ -1,6 +1,7 @@
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { localDay } from './export.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek cekilis gecmisi yanlislikla silinmemeli.
@@ -73,6 +74,31 @@ export class WinnerLog {
   /** Tum kayitlar, kronolojik sirada (disari aktarim icin). */
   all() {
     return this.#entries;
+  }
+
+  /**
+   * Belirli bir gunun kazananlari, en yeniden eskiye.
+   * Panelin "Kazananlar" sutunu her cekilis gunu sifirdan baslasin diye.
+   */
+  onDay(day = localDay()) {
+    return this.#entries.filter((e) => localDay(e.at) === day).reverse();
+  }
+
+  /**
+   * Gune gore gruplanmis tum gecmis; en yeni gun basta.
+   * @returns {Array<{day: string, entries: Array<object>}>}
+   */
+  byDay() {
+    const groups = new Map();
+    for (const entry of this.#entries) {
+      const day = localDay(entry.at);
+      if (!groups.has(day)) groups.set(day, []);
+      // Gun icinde de en yeni ustte olsun.
+      groups.get(day).unshift(entry);
+    }
+    return [...groups.entries()]
+      .map(([day, entries]) => ({ day, entries }))
+      .sort((a, b) => b.day.localeCompare(a.day));
   }
 
   get size() {

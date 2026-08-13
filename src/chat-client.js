@@ -18,8 +18,13 @@ const PUSHER_URL =
 
 const CHAT_MESSAGE_EVENT = 'App\\Events\\ChatMessageEvent';
 
-// Pusher belirli bir sure sessiz kalirsa baglanti oldu sayilir.
-const ACTIVITY_TIMEOUT_MS = 120_000;
+/**
+ * Sessizlik suresi. Pusher bu degeri connection_established icinde
+ * kendisi bildiriyor; asagidaki yalnizca bildirmezse kullanilan yedek.
+ */
+const DEFAULT_ACTIVITY_TIMEOUT_MS = 120_000;
+/** Ping'e bu sure icinde pong gelmezse baglanti gercekten olmustur. */
+const PONG_TIMEOUT_MS = 30_000;
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 
@@ -32,13 +37,19 @@ export class KickChatClient extends EventEmitter {
   #chatroomId;
   #ws = null;
   #activityTimer = null;
+  #pongTimer = null;
   #reconnectTimer = null;
   #attempts = 0;
   #closedByUser = false;
+  #activityTimeoutMs;
+  #pongTimeoutMs;
 
-  constructor(chatroomId) {
+  constructor(chatroomId, { activityTimeoutMs, pongTimeoutMs } = {}) {
     super();
     this.#chatroomId = chatroomId;
+    // Testlerin kisa surelerle calisabilmesi icin disaridan verilebiliyor.
+    this.#activityTimeoutMs = activityTimeoutMs ?? DEFAULT_ACTIVITY_TIMEOUT_MS;
+    this.#pongTimeoutMs = pongTimeoutMs ?? PONG_TIMEOUT_MS;
   }
 
   connect() {
@@ -49,7 +60,7 @@ export class KickChatClient extends EventEmitter {
   disconnect() {
     this.#closedByUser = true;
     clearTimeout(this.#reconnectTimer);
-    this.#clearActivityTimer();
+    this.#clearTimers();
     this.#ws?.close();
     this.#ws = null;
   }
@@ -67,7 +78,7 @@ export class KickChatClient extends EventEmitter {
       this.emit('status', { state: 'disconnected', detail: 'socket hatasi' });
     });
     ws.addEventListener('close', (ev) => {
-      this.#clearActivityTimer();
+      this.#clearTimers();
       if (this.#closedByUser) return;
       this.emit('status', { state: 'disconnected', detail: `kod ${ev.code}` });
       this.#scheduleReconnect();
@@ -97,6 +108,10 @@ export class KickChatClient extends EventEmitter {
     switch (frame.event) {
       case 'pusher:connection_established':
         this.#attempts = 0;
+        // Sunucu kendi sessizlik esigini bildiriyor (saniye cinsinden).
+        if (data?.activity_timeout > 0) {
+          this.#activityTimeoutMs = data.activity_timeout * 1000;
+        }
         this.#send({
           event: 'pusher:subscribe',
           data: { auth: '', channel: `chatrooms.${this.#chatroomId}.v2` },
@@ -123,17 +138,26 @@ export class KickChatClient extends EventEmitter {
     }
   }
 
+  /**
+   * Pusher'in canli tutma kurali: sessizlik esigi dolunca baglantiyi
+   * kapatmak yerine once ping atilir. Sessiz bir chat'te (yayin kapaliyken)
+   * dogrudan kapatmak, iki dakikada bir gereksiz kopma/yeniden baglanma
+   * dongusune yol aciyordu.
+   */
   #bumpActivityTimer() {
-    this.#clearActivityTimer();
+    this.#clearTimers();
     this.#activityTimer = setTimeout(() => {
-      // Sessizlik: soketi kapat, 'close' handler'i yeniden baglayacak.
-      this.#ws?.close();
-    }, ACTIVITY_TIMEOUT_MS);
+      this.#send({ event: 'pusher:ping', data: {} });
+      // Pong (ya da herhangi bir mesaj) gelmezse baglanti gercekten olmus.
+      this.#pongTimer = setTimeout(() => this.#ws?.close(), this.#pongTimeoutMs);
+    }, this.#activityTimeoutMs);
   }
 
-  #clearActivityTimer() {
+  #clearTimers() {
     clearTimeout(this.#activityTimer);
+    clearTimeout(this.#pongTimer);
     this.#activityTimer = null;
+    this.#pongTimer = null;
   }
 
   #scheduleReconnect() {

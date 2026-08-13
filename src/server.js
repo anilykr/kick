@@ -47,6 +47,10 @@ export function createServer({
       // Indirme baglantisi normal bir GET; dosya olarak inmesi icin
       // API anahtarindan once ele aliniyor.
       if (url.pathname === '/api/export.txt') return handleExport(url, res, winnerLog);
+      if (url.pathname === '/api/history') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ days: winnerLog?.byDay() ?? [] }));
+      }
       if (url.pathname.startsWith('/api/')) {
         return await handleApi(req, res, url, {
           giveaway, proxy, context, onManualChannel, prizes, bans, broadcast,

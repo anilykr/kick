@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = {
   minFollowDays: 0,       // 0 -> takip suresi kontrol edilmez
   cooldownDays: 0,        // 0 -> onceki kazananlar da katilabilir
   winnerCount: 1,         // her cekiliste kac kazanan
-  claimTimeoutSec: 60,    // 0 -> onay beklenmez (yalnizca tek kazananda gecerli)
+  claimTimeoutSec: 0,     // 0 -> onay beklenmez (yalnizca tek kazananda gecerli)
 };
 
 const MAX_NICK_LENGTH = 32;

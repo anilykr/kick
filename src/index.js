@@ -26,7 +26,8 @@ const context = {
   connection: { state: 'waiting-panel', detail: null },
   announce: ANNOUNCE,
   profileUrl: PROFILE_URL,
-  pastWinners: [],
+  // Sutun her cekilis gunu sifirdan baslasin; tum gecmis /api/history'de.
+  todayWinners: [],
   prizes: [],
   activePrizeId: null,
   banned: [],
@@ -34,7 +35,7 @@ const context = {
 
 const winnerLog = new WinnerLog();
 await winnerLog.load();
-context.pastWinners = winnerLog.recent(50);
+context.todayWinners = winnerLog.onDay();
 
 const prizes = new PrizeStore();
 await prizes.load();
@@ -57,9 +58,9 @@ const giveaway = new Giveaway(
   (user, nick) => bans.isBanned(user, nick),
 );
 
-// Kalici kayit degistikce panelin gecmis listesi guncel kalsin.
+// Kalici kayit degistikce panelin gunluk listesi guncel kalsin.
 giveaway.on('update', (e) => {
-  if (e.type === 'winner-logged') context.pastWinners = winnerLog.recent(50);
+  if (e.type === 'winner-logged') context.todayWinners = winnerLog.onDay();
 });
 const { server, broadcast } = createServer({
   giveaway,

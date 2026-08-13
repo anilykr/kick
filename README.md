@@ -39,13 +39,15 @@ doğrudan chat'e bağlanır.
 - **TXT dışa aktarım** — günün kazananları ödüle göre gruplanmış olarak (aşağıda)
 - **Kelime + oyun nicki ile katılım** — `kutu Rionide` (aşağıda)
 - Kazananın oyun profiline giden **ⓘ** butonu
-- **Kalıcı kazanan kaydı** — kim ne zaman kazandı, bot kapansa da durur
+- **Günlük kazanan listesi** — sağ sütun her çekiliş günü sıfırdan başlar;
+  tüm geçmiş **📜 Geçmiş** penceresinde günlere ayrılmış olarak durur
 - Tekrar kazanma engeli (son X gün içinde kazanan nickler çekilişe girmez)
 - Sadece aboneler + minimum abonelik ayı
 - Abone hak çarpanı (aboneler havuzda N kez yer alır)
 - Minimum takip süresi (gün) — varsayılan kapalı, açıksa panel gerekir
 - Çoklu kazanan, aynı kişi iki kez çıkmaz
-- Kazanan onayı: süre içinde chat'e yazmazsa yeniden çekilir
+- Kazanan onayı (varsayılan **kapalı**): açılırsa kazanan süre içinde chat'e
+  yazmazsa yeniden çekilir
 - Çark animasyonu (≤24 katılımcı) veya isim kaydırma (kalabalık listelerde)
 - Kazananı chat'e otomatik duyurma (opsiyonel, OAuth gerekir)
 
@@ -153,6 +155,19 @@ istek eder. Bunun yerine sadece çekilişten çıkan **aday** için sorgulanıyo
 aday elenirse havuzdan çıkarılıp yeniden çekiliyor
 ([giveaway.js](src/giveaway.js)).
 
+## Kazananlar ve geçmiş
+
+Sağ sütun (**Bugünün Kazananları**) yalnızca o günün kazananlarını gösterir —
+her çekiliş günü sıfırdan başlar. Hiçbir şey silinmez; tüm kayıtlar
+`winners.json` dosyasında durur.
+
+Üstteki **📜 Geçmiş** butonu tüm geçmişi günlere ayrılmış olarak açar: her
+gün için kazanan sayısı, saatiyle birlikte kazananlar, ödül görselleri ve o
+güne ait TXT indirme bağlantısı.
+
+> Bot gece yarısını geçerse panel kendiliğinden yeni güne döner, yenilemene
+> gerek yok.
+
 ## Kazananları dışa aktarma
 
 Kazananlar sütununun altındaki tarih kutusundan günü seç, **⬇ TXT indir**
@@ -203,6 +218,19 @@ Tek seferlik: değer `.channel-cache.json` dosyasına yazılır. İstersen
 ### Kanalı değiştirdim, eski kanala bağlanıyor
 
 `.channel-cache.json` dosyasını sil.
+
+### Konsolda sürekli "koptu (kod 1000)" görüyorum
+
+Bu düzeltildi. Sebebi Kick değil bizim koddu: Pusher sessizlik eşiği
+dolduğunda bağlantıyı doğrudan kapatıyorduk. Yayın kapalıyken chat sessiz
+olduğu için bu her iki dakikada bir kopma/yeniden bağlanma döngüsü
+yaratıyordu.
+
+Artık Pusher'ın kuralı uygulanıyor: eşik dolunca önce `pusher:ping`
+gönderiliyor, pong (ya da herhangi bir mesaj) gelirse bağlantı canlı
+sayılıyor. Yalnızca pong 30 saniye içinde gelmezse kapatılıp yeniden
+bağlanılıyor. Eşik süresi de sabit değil, Pusher'ın `connection_established`
+içinde bildirdiği değer kullanılıyor.
 
 ### Kick'te ara ara "oturum kapandı / sayfa yok" görüyorum
 
