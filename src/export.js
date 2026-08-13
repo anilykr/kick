@@ -1,0 +1,60 @@
+/**
+ * Kazanan listesini metin dosyasi olarak hazirlar.
+ *
+ * Cikti odule gore gruplanir ve altina OYUN NICKLERI yazilir - odul Kick
+ * hesabina degil o karaktere gidiyor, liste dogrudan oyunda dagitim icin
+ * kullanilabilsin diye:
+ *
+ *   Topaz x45
+ *   Rionide
+ *   Baskasi
+ *
+ *   Icerik Kutusu 1
+ *   Filanca
+ */
+
+const NO_PRIZE = 'Ödülsüz';
+
+/** Yerel saate gore YYYY-MM-DD. UTC'ye cevirirsek gun kaymasi olur. */
+export function localDay(date = new Date()) {
+  // 'sv-SE' yerel ayari ISO bicimini (YYYY-MM-DD) verir.
+  return new Date(date).toLocaleDateString('sv-SE');
+}
+
+/**
+ * @param {Array<object>} entries winners.json kayitlari (kronolojik)
+ * @param {string|null} day 'YYYY-MM-DD'; null ise tum kayitlar
+ * @returns {{text: string, count: number, day: string|null}}
+ */
+export function buildWinnerExport(entries, day = localDay()) {
+  const selected = day ? entries.filter((e) => localDay(e.at) === day) : entries;
+
+  // Kayitlar kronolojik geldigi icin Map ekleme sirasini koruyarak
+  // odullerin sirasi da kazanildiklari sira olur.
+  const groups = new Map();
+  for (const entry of selected) {
+    const key = entry.prize?.id ?? NO_PRIZE;
+    if (!groups.has(key)) {
+      groups.set(key, { title: prizeTitle(entry.prize), nicks: [] });
+    }
+    // Odul oyun karakterine gidiyor; Kick adi burada ise yaramaz.
+    groups.get(key).nicks.push(entry.gameNick || entry.kickUsername);
+  }
+
+  const text = [...groups.values()]
+    .map((g) => [g.title, ...g.nicks].join('\n'))
+    .join('\n\n');
+
+  return { text: text ? `${text}\n` : '', count: selected.length, day };
+}
+
+function prizeTitle(prize) {
+  if (!prize) return NO_PRIZE;
+  const count = prize.count ?? 1;
+  // Tek adette "x1" yazmak gereksiz gurultu.
+  return count > 1 ? `${prize.name} x${count}` : prize.name;
+}
+
+export function exportFilename(day) {
+  return `kazananlar-${day ?? 'tumu'}.txt`;
+}

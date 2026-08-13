@@ -1,0 +1,15 @@
+{
+  "name": "kick-giveaway-bot",
+  "version": "1.0.0",
+  "description": "Kick.com chat giveaway bot - Pusher ile okur, resmi API ile kazanani duyurur",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "auth": "node --env-file-if-exists=.env src/oauth.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kick Çekiliş</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <div class="channel">
+      Bağlı Kanal: <strong id="channel-name">—</strong>
+      <span id="conn" class="badge connecting">bağlanıyor</span>
+    </div>
+    <div class="head-actions">
+      <button id="btn-prizes" class="btn ghost small">🎁 Ödüller</button>
+      <button id="btn-settings" class="icon-btn" title="Kayıt ve men listesi" aria-label="Kayıt">⚙</button>
+    </div>
+  </header>
+
+  <div id="manual-channel" hidden>
+    <h3>Kanal otomatik çözülemedi</h3>
+    <p>
+      Tarayıcı <code>kick.com</code> isteğini yapamadı (CORS ya da Cloudflare).
+      <a id="manual-link" href="#" target="_blank" rel="noopener">Bu bağlantıyı</a>
+      yeni sekmede aç, çıkan JSON'da <code>"chatroom"</code> içindeki
+      <code>"id"</code> değerini kopyala ve aşağıya yapıştır. Tek seferlik.
+    </p>
+    <div class="manual-row">
+      <input type="text" id="manual-input" placeholder="örn. 1234567 (veya JSON'un tamamı)">
+      <button id="manual-save" class="btn green">Kaydet</button>
+    </div>
+    <p id="manual-error" class="error" hidden></p>
+  </div>
+
+  <main>
+
+    <!-- ---------------- Ayarlar ---------------- -->
+    <section class="col">
+      <h2>Ayarlar</h2>
+
+      <button id="active-prize" class="prize-active" type="button" hidden>
+        <span class="prize-thumb">
+          <img id="active-prize-img" alt="">
+          <b id="active-prize-count" class="qty">1</b>
+        </span>
+        <span class="prize-body">
+          <span id="active-prize-name" class="prize-name">—</span>
+          <span class="prize-sub">bu çekilişte verilecek · değiştir</span>
+        </span>
+      </button>
+      <button id="no-prize" class="prize-empty" type="button">
+        🎁 Ödül eklenmedi — eklemek için tıkla
+      </button>
+
+      <div class="field-row">
+        <label class="field">Anahtar Kelime
+          <input type="text" id="keyword" value="kutu" placeholder="boş = herkes">
+        </label>
+        <label class="field narrow">Kazanan Sayısı
+          <input type="number" id="winnerCount" min="1" max="50" value="1">
+        </label>
+      </div>
+      <p class="hint">Katılım biçimi: <code>kelime OyunNicki</code> — örn. <code>kutu Rionide</code></p>
+
+      <label class="slider">Abonelik Süresi: <b id="minSubMonths-out">0</b> Ay
+        <input type="range" id="minSubMonths" min="0" max="24" value="0">
+      </label>
+
+      <label class="slider">Abone Çarpanı: <b id="subMultiplier-out">1</b>x
+        <input type="range" id="subMultiplier" min="1" max="10" value="1">
+      </label>
+
+      <label class="slider">Takip Süresi: <b id="minFollowDays-out">0</b> Gün
+        <span class="warn-dot" title="Bu ayar açıkken her çekilişte kick.com'a istek gider">!</span>
+        <input type="range" id="minFollowDays" min="0" max="365" value="0">
+      </label>
+
+      <label class="slider">Tekrar Kazanma Engeli: <b id="cooldownDays-out">0</b> Gün
+        <input type="range" id="cooldownDays" min="0" max="90" value="0">
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="subOnly"><span class="track"></span>
+        Sadece aboneler katılsın
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="requireGameNick" checked><span class="track"></span>
+        Oyun nicki zorunlu
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="claimEnabled" checked><span class="track"></span>
+        Kazanan onayı
+      </label>
+
+      <label class="field">Onay Süresi (sn)
+        <input type="number" id="claimTimeoutSec" min="5" max="600" value="60">
+      </label>
+
+      <p id="live-hint" class="hint center accent">—</p>
+      <p class="hint center">Ayarlar anında uygulanır. Kelimeyi değiştirmek yeni çekiliş başlatır.</p>
+    </section>
+
+    <!-- ---------------- Katılımcılar ---------------- -->
+    <section class="col">
+      <h2>Katılımcılar <span id="pcount">(0)</span></h2>
+
+      <div class="box stage" id="stage">
+        <ul id="participants" class="list"></ul>
+
+        <div id="overlay" hidden>
+          <div id="slot" class="slot">
+            <div id="slot-viewport" class="slot-viewport">
+              <div id="slot-strip" class="slot-strip"></div>
+            </div>
+            <div class="slot-marker"></div>
+          </div>
+
+          <div id="winner-card" hidden>
+            <span id="won-label" class="won-label">KAZANAN</span>
+            <div id="winner-list"></div>
+            <div class="won-meta">
+              <span id="winner-kick"></span>
+              <span id="winner-history"></span>
+            </div>
+            <div id="won-prize" class="won-prize" hidden>
+              <span class="prize-thumb big">
+                <img id="won-prize-img" alt="">
+                <b id="won-prize-count" class="qty">1</b>
+              </span>
+              <div>
+                <span class="won-prize-label">KAZANDIĞI ÖDÜL</span>
+                <a id="won-prize-name" href="#" target="_blank" rel="noopener">—</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p id="stage-hint" class="empty">Chat dinleniyor — kelimeyi yazanlar burada birikecek.</p>
+      </div>
+
+      <div id="claim" hidden>
+        <p><strong id="claim-name"></strong> onay bekliyor — <span id="claim-timer">0</span> sn</p>
+        <ul id="claim-log"></ul>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-draw" class="btn grey" disabled>Çekilişi Çek</button>
+        <button id="btn-reset" class="btn red">Sıfırla</button>
+      </div>
+    </section>
+
+    <!-- ---------------- Kazananlar ---------------- -->
+    <section class="col">
+      <h2>Kazananlar <span id="wcount">(0)</span></h2>
+      <div class="box">
+        <ul id="winners" class="list winners"></ul>
+        <p id="winners-empty" class="empty">Henüz kazanan yok.</p>
+      </div>
+      <div class="export-row">
+        <input type="date" id="export-day" title="Hangi günün kazananları">
+        <a id="export-link" class="btn green small" href="/api/export.txt" download>⬇ TXT indir</a>
+      </div>
+      <p class="hint center">
+        <b>i</b> profili açar · <b>↩</b> kazananı tekrar çekilişe sokar
+      </p>
+    </section>
+
+  </main>
+
+  <!-- ---------------- Kayıt / men listesi ---------------- -->
+  <div id="log-wrap" hidden>
+    <div class="log-cols">
+      <div>
+        <h3>Men Edilenler <span id="bancount">(0)</span></h3>
+        <ul id="banned" class="list"></ul>
+        <p id="banned-empty" class="hint">Kimse men edilmedi.</p>
+      </div>
+      <div>
+        <h3>Kayıt</h3>
+        <ul id="log"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ---------------- Ödüller penceresi ---------------- -->
+<div id="prize-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Ödüller</h2>
+      <button id="prize-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+
+    <p class="hint">
+      Oyun sitesindeki eşya bağlantısını yapıştır; adı ve görseli otomatik çekilir.
+      Adet, kazanana kaç tane verileceğidir.
+    </p>
+
+    <div class="prize-form">
+      <input type="text" id="prize-url"
+             placeholder="https://dwar.gen.tr/artifact_info.php?artikul_id=…">
+      <input type="number" id="prize-count" min="1" max="999999" value="1" title="Adet">
+      <button id="prize-add" class="btn green">Ekle</button>
+    </div>
+    <p id="prize-error" class="hint error" hidden></p>
+
+    <ul id="prize-list" class="prize-list"></ul>
+    <p id="prize-empty" class="hint center">Henüz ödül eklenmedi.</p>
+  </div>
+</div>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>
