@@ -80,11 +80,13 @@ kişi Kick hesabını değiştirse bile aynı karakter olarak tanınır.
 adedi gir:
 
 ```
-https://dwar.gen.tr/artifact_info.php?artikul_id=25596   ×45
+https://dwar.gen.tr/artifact_info.php?artikul_id=25596       ×45
+https://dwar.gen.tr/artifact_info.php?artifact_id=194402633  ×1
 ```
 
-Sayfadan **ad** (`<title>`) ve **görsel** (eşyanın `background` niteliği)
-çekilir, ödül listeye eklenir ve aktif olur. Adet, oyundaki envanter
+Her iki bağlantı biçimi de çalışır (`artikul_id` eşya türü, `artifact_id`
+tekil eşya). Sayfadan **ad** (`<title>`) ve **görsel** (eşyanın `background`
+niteliği) çekilir, ödül listeye eklenir ve aktif olur. Adet, oyundaki envanter
 görünümüyle aynı şekilde **görselin sol altında** sarı olarak yazar.
 
 Liste `prizes.json` dosyasında kalıcı; birden fazla ödül ekleyebilirsin.
