@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kick Çekiliş</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/theme-oyun.css">
+  <script>
+    // Secilen temayi cizimden ONCE uygula, yoksa sayfa bir an varsayilan
+    // temada gorunup ziplardi.
+    try {
+      const t = localStorage.getItem('tema');
+      if (t && t !== 'kick') document.documentElement.dataset.theme = t;
+    } catch { /* localStorage kapali olabilir; varsayilan tema kalir */ }
+  </script>
 </head>
 <body>
 <div class="shell">
@@ -104,6 +113,8 @@
 
       <p id="live-hint" class="hint center accent">—</p>
       <p class="hint center">Ayarlar anında uygulanır. Kelimeyi değiştirmek yeni çekiliş başlatır.</p>
+
+      <button id="btn-theme" class="btn ghost">🎨 Tema</button>
     </section>
 
     <!-- ---------------- Katılımcılar ---------------- -->
@@ -201,6 +212,52 @@
     </p>
     <div id="history-days"></div>
     <p id="history-empty" class="hint center">Henüz kayıt yok.</p>
+  </div>
+</div>
+
+<!-- ---------------- Temalar penceresi ---------------- -->
+<div id="theme-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Temalar</h2>
+      <button id="theme-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+    <p class="hint">Seçim tarayıcında saklanır; panel her açılışta aynı temayla gelir.</p>
+    <ul id="theme-list" class="theme-list"></ul>
+  </div>
+</div>
+
+<!-- ---------------- Katılımcı profili ---------------- -->
+<div id="profile-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Katılımcı</h2>
+      <button id="profile-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+
+    <div class="profile-id">
+      <div class="profile-name">
+        <span id="profile-nick">—</span>
+        <span id="profile-tags" class="profile-tags"></span>
+      </div>
+      <a id="profile-link" class="btn ghost small" target="_blank" rel="noopener">Oyun profili ↗</a>
+    </div>
+    <p id="profile-kick" class="hint"></p>
+
+    <div class="stat-grid">
+      <div class="stat"><b id="stat-draws">0</b><span>katıldığı çekiliş</span></div>
+      <div class="stat"><b id="stat-wins">0</b><span>kazandığı çekiliş</span></div>
+      <div class="stat"><b id="stat-rate">—</b><span>kazanma oranı</span></div>
+      <div class="stat"><b id="stat-last">—</b><span>son kazanmasından beri</span></div>
+    </div>
+
+    <h3 class="profile-h">Kazandığı ödüller</h3>
+    <ul id="profile-prizes" class="prize-list totals"></ul>
+    <p id="profile-prizes-empty" class="hint center">Hiç ödül kazanmamış.</p>
+
+    <h3 class="profile-h">Kazanma geçmişi</h3>
+    <ul id="profile-wins" class="list winners"></ul>
+    <p id="profile-wins-empty" class="hint center">Henüz kazanmamış.</p>
   </div>
 </div>
 

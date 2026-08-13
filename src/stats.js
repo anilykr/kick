@@ -1,0 +1,113 @@
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { normalizeNick, nickKey } from './nick.js';
+import { writeJsonAtomic } from './json-file.js';
+
+// Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
+// tutuluyor: gercek katilim gecmisi yanlislikla silinmemeli.
+const FILE = path.join(
+  process.env.KICK_DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  'stats.json',
+);
+
+/**
+ * Katilim gecmisi: kim kac cekilise girdi.
+ *
+ * Kazananlar winners.json'da; burada "kac kez katildi" tutuluyor ki panelde
+ * profil acildiginda kazanma orani gorulebilsin.
+ *
+ * Her mesaj degil, her CEKILIS kaydediliyor: cekilis anindaki havuzun tamami
+ * bir tur sayilir. Boylece bir kisi ayni turda kac mesaj yazarsa yazsin bir
+ * kez sayilir ve dosya chat trafigiyle degil cekilis sayisiyla buyur.
+ *
+ * Kimlik oyun nicki (harf gozetmeyen anahtar). Nick yazmayanlar Kick adiyla
+ * "@kullanici" seklinde tutulur.
+ */
+export class ParticipationStats {
+  /** @type {Map<string, {gameNick: string, kickUsernames: string[], draws: number, firstSeen: string, lastSeen: string}>} */
+  #entries = new Map();
+  #loaded = false;
+
+  async load() {
+    if (this.#loaded) return;
+    try {
+      const raw = JSON.parse(await readFile(FILE, 'utf8'));
+      this.#entries = new Map(Object.entries(raw ?? {}));
+    } catch {
+      this.#entries = new Map();
+    }
+    this.#loaded = true;
+  }
+
+  /** Nicksiz katilanlar da sayilabilsin diye Kick adina duseriz. */
+  static keyOf({ gameNick, kickUsername }) {
+    return nickKey(gameNick) || (kickUsername ? `@${String(kickUsername).toLowerCase()}` : '');
+  }
+
+  /**
+   * Bir cekilis turunu isler: o anda havuzda olan herkesin sayaci artar.
+   * @param {Array<{gameNick: string, username: string}>} participants
+   */
+  async recordDraw(participants = []) {
+    if (participants.length === 0) return;
+    const at = new Date().toISOString();
+
+    for (const p of participants) {
+      const key = ParticipationStats.keyOf({ gameNick: p.gameNick, kickUsername: p.username });
+      if (!key) continue;
+
+      const entry = this.#entries.get(key) ?? {
+        gameNick: normalizeNick(p.gameNick),
+        kickUsernames: [],
+        draws: 0,
+        firstSeen: at,
+        lastSeen: at,
+      };
+      // Nick yazildigi gibi saklanir; en son yazdigi hali gecerli.
+      if (p.gameNick) entry.gameNick = normalizeNick(p.gameNick);
+      // Ayni karakteri farkli Kick hesaplarindan oynayan olabiliyor; hepsini
+      // tutuyoruz ki yayinci profilde gorsun. En son kullanilan basta.
+      if (p.username) {
+        entry.kickUsernames = [
+          p.username,
+          ...entry.kickUsernames.filter((u) => u.toLowerCase() !== p.username.toLowerCase()),
+        ].slice(0, 10);
+      }
+      entry.draws += 1;
+      entry.lastSeen = at;
+      this.#entries.set(key, entry);
+    }
+
+    await this.#persist();
+  }
+
+  /**
+   * Bir kisinin katilim ozeti. Once oyun nickiyle, bulunamazsa daha once
+   * kullandigi Kick adiyla araniyor - nickini degistirmis olabilir.
+   */
+  get({ gameNick, kickUsername } = {}) {
+    const key = ParticipationStats.keyOf({ gameNick, kickUsername });
+    const direct = key ? this.#entries.get(key) : null;
+    if (direct) return direct;
+
+    if (!kickUsername) return null;
+    const user = String(kickUsername).toLowerCase();
+    for (const entry of this.#entries.values()) {
+      if (entry.kickUsernames.some((u) => u.toLowerCase() === user)) return entry;
+    }
+    return null;
+  }
+
+  get size() {
+    return this.#entries.size;
+  }
+
+  async #persist() {
+    try {
+      await writeJsonAtomic(FILE, Object.fromEntries(this.#entries));
+    } catch (err) {
+      console.error(`❌ katilim kaydi yazilamadi: ${err.message}`);
+    }
+  }
+}

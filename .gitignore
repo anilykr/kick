@@ -4,3 +4,5 @@ node_modules/
 .channel-cache.json
 winners.json
 prizes.json
+banned.json
+stats.json

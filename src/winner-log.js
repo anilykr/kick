@@ -1,7 +1,9 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { localDay } from './export.js';
+import { localDay, daysBetween } from './export.js';
+import { sameNick } from './nick.js';
+import { writeJsonAtomic } from './json-file.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek cekilis gecmisi yanlislikla silinmemeli.
@@ -33,22 +35,30 @@ export class WinnerLog {
     this.#loaded = true;
   }
 
-  /** Oyun nickine gore en son kazanma kaydi. */
+  /** Oyun nickine gore en son kazanma kaydi; nick birebir eslesir. */
   lastWin(gameNick) {
     if (!gameNick) return null;
-    const key = gameNick.toLowerCase();
     // Kayitlar sona eklendigi icin sondan aramak en yeniyi bulur.
     for (let i = this.#entries.length - 1; i >= 0; i -= 1) {
-      if (this.#entries[i].gameNick?.toLowerCase() === key) return this.#entries[i];
+      if (sameNick(this.#entries[i].gameNick, gameNick)) return this.#entries[i];
     }
     return null;
   }
 
-  /** Son kazanmanin uzerinden gecen gun sayisi; hic kazanmamissa null. */
+  /** Bir oyun nickinin tum kazanmalari, en yeniden eskiye. */
+  winsFor(gameNick) {
+    if (!gameNick) return [];
+    return this.#entries.filter((e) => sameNick(e.gameNick, gameNick)).reverse();
+  }
+
+  /**
+   * Son kazanmanin uzerinden gecen TAKVIM gunu; hic kazanmamissa null.
+   * Bugun kazandiysa 0, dun kazandiysa saat kacta olursa olsun 1.
+   */
   daysSinceLastWin(gameNick) {
     const last = this.lastWin(gameNick);
     if (!last) return null;
-    return Math.floor((Date.now() - new Date(last.at).getTime()) / 86_400_000);
+    return daysBetween(last.at);
   }
 
   async record({ gameNick, kickUsername, keyword, prize }) {
@@ -57,8 +67,17 @@ export class WinnerLog {
       kickUsername,
       keyword: keyword ?? '',
       // Odulun o anki hali saklaniyor: liste sonradan degisse bile
-      // gecmiste kimin ne kazandigi degismesin.
-      prize: prize ? { id: prize.id, name: prize.name, image: prize.image, url: prize.url } : null,
+      // gecmiste kimin ne kazandigi degismesin. Adet de kayda giriyor -
+      // yoksa disa aktarimda "Topaz x45" yerine sadece "Topaz" yazardi.
+      prize: prize
+        ? {
+            id: prize.id,
+            name: prize.name,
+            count: prize.count ?? 1,
+            image: prize.image,
+            url: prize.url,
+          }
+        : null,
       at: new Date().toISOString(),
     };
     this.#entries.push(entry);
@@ -106,12 +125,10 @@ export class WinnerLog {
   }
 
   async #persist() {
-    // Once gecici dosyaya yazip taşıyoruz: yazma sirasinda cokme olursa
-    // mevcut kayit bozulmasin.
-    const tmp = `${LOG_FILE}.tmp`;
+    // Coklu cekiliste kazananlar ayni anda kayda giriyor; yazmalar
+    // writeJsonAtomic icinde siraya diziliyor.
     try {
-      await writeFile(tmp, JSON.stringify(this.#entries, null, 2));
-      await rename(tmp, LOG_FILE);
+      await writeJsonAtomic(LOG_FILE, this.#entries);
     } catch (err) {
       console.error(`❌ kazanan kaydi yazilamadi: ${err.message}`);
     }

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fetchPrize } from './prize-scraper.js';
 import { buildWinnerExport, exportFilename, localDay } from './export.js';
+import { buildProfile } from './profile.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -26,7 +27,7 @@ const MIME = {
  * @param {(input: any) => Promise<object>} deps.onManualChannel elle girilen chatroom id
  */
 export function createServer({
-  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog,
+  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, stats,
 }) {
   /** @type {Set<http.ServerResponse>} */
   const clients = new Set();
@@ -47,6 +48,18 @@ export function createServer({
       // Indirme baglantisi normal bir GET; dosya olarak inmesi icin
       // API anahtarindan once ele aliniyor.
       if (url.pathname === '/api/export.txt') return handleExport(url, res, winnerLog);
+      if (url.pathname === '/api/profile') {
+        // Panelde isme tiklayinca acilan ozet.
+        const profile = buildProfile(
+          {
+            gameNick: url.searchParams.get('nick') ?? '',
+            kickUsername: url.searchParams.get('user') ?? '',
+          },
+          { winnerLog, stats, giveaway, bans },
+        );
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify(profile));
+      }
       if (url.pathname === '/api/history') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         return res.end(JSON.stringify({ days: winnerLog?.byDay() ?? [] }));

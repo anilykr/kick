@@ -1,6 +1,7 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { writeJsonAtomic } from './json-file.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek odul listesi yanlislikla silinmemeli.
@@ -89,12 +90,8 @@ export class PrizeStore {
   }
 
   async #persist() {
-    // Once gecici dosyaya yazip tasiyoruz: yazma sirasinda cokme olursa
-    // mevcut liste bozulmasin.
-    const tmp = `${FILE}.tmp`;
     try {
-      await writeFile(tmp, JSON.stringify({ activeId: this.#activeId, items: this.#items }, null, 2));
-      await rename(tmp, FILE);
+      await writeJsonAtomic(FILE, { activeId: this.#activeId, items: this.#items });
     } catch (err) {
       console.error(`❌ ödül listesi yazılamadı: ${err.message}`);
     }

@@ -6,6 +6,7 @@ import { loadChannel, saveChannel } from './channel-cache.js';
 import { WinnerLog } from './winner-log.js';
 import { PrizeStore } from './prize-store.js';
 import { BanStore } from './ban-store.js';
+import { ParticipationStats } from './stats.js';
 import { createServer } from './server.js';
 import { getAccessToken } from './oauth.js';
 
@@ -46,8 +47,12 @@ const bans = new BanStore();
 await bans.load();
 context.banned = bans.list();
 
+const stats = new ParticipationStats();
+await stats.load();
+
 console.log(
-  `📒 kazanan: ${winnerLog.size} kayit | odul: ${prizes.list().length} | men: ${bans.list().length}`,
+  `📒 kazanan: ${winnerLog.size} kayit | odul: ${prizes.list().length} | ` +
+    `men: ${bans.list().length} | katilimci: ${stats.size}`,
 );
 
 const proxy = new BrowserProxy();
@@ -56,6 +61,7 @@ const giveaway = new Giveaway(
   winnerLog,
   () => prizes.active,
   (user, nick) => bans.isBanned(user, nick),
+  stats,
 );
 
 // Kalici kayit degistikce panelin gunluk listesi guncel kalsin.
@@ -69,6 +75,7 @@ const { server, broadcast } = createServer({
   prizes,
   bans,
   winnerLog,
+  stats,
   onManualChannel: applyManualChannel,
 });
 

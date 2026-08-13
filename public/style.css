@@ -10,6 +10,8 @@
   --green-ink: #06210a;
   --red: #e5384f;
   --warn: #ffb020;
+  /* Vurgu renginin sonuk zemin hali; tema degisince birlikte degisir. */
+  --accent-tint: rgba(78, 240, 78, .12);
 }
 
 * { box-sizing: border-box; }
@@ -186,7 +188,18 @@ h2.spaced { margin-top: 26px; }
 .prize-list li:hover { background: var(--box); }
 .prize-list li.active { background: rgba(78, 240, 78, .1); outline: 1px solid var(--green); }
 .prize-list li.active .name { color: var(--green); font-weight: 700; }
-.prize-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Bos alani tasiyici kapliyor; bag yalnizca metin kadar yer tutuyor ki
+   satirin bosluguna basmak esya sayfasini acmasin. */
+.prize-list .name-cell { flex: 1; min-width: 0; }
+.prize-list .name {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prize-list .name:hover { text-decoration: underline; }
 .prize-list .count-input {
   width: 74px;
   margin-top: 0;
@@ -249,6 +262,98 @@ h2.spaced { margin-top: 26px; }
 }
 .modal-head h2 { margin: 0 0 16px; flex: 1; }
 .modal-head .icon-btn { margin-bottom: 16px; }
+
+/* ---------- temalar penceresi ---------- */
+
+.theme-list { list-style: none; margin: 0; padding: 0; }
+.theme-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  cursor: pointer;
+}
+.theme-list li + li { margin-top: 10px; }
+.theme-list li:hover { border-color: var(--muted); }
+.theme-list li.active { border-color: var(--green); background: var(--accent-tint); }
+
+/* Temanin dort ana rengi: kucuk bir onizleme seridi. */
+.theme-swatch {
+  flex: 0 0 auto;
+  display: flex;
+  overflow: hidden;
+  width: 76px; height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.theme-swatch i { flex: 1; }
+
+.theme-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.theme-body b { font-size: 15px; }
+.theme-body span { font-size: 12px; color: var(--muted); }
+.theme-check { flex: 0 0 auto; width: 18px; color: var(--green); font-weight: 800; }
+
+/* ---------- katilimci profili ---------- */
+
+.profile-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.profile-name { min-width: 0; }
+#profile-nick {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.profile-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.profile-tags .tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: var(--box);
+  font-size: 11px;
+  color: var(--muted);
+}
+/* Kenarlik yazidan besleniyor: tema degisince birlikte degissin. */
+.profile-tags .tag.good { color: var(--green); border-color: currentColor; }
+.profile-tags .tag.bad { color: var(--red); border-color: currentColor; }
+.profile-tags .tag.sub { color: var(--warn); border-color: currentColor; }
+#profile-kick { margin: 10px 0 0; overflow-wrap: anywhere; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 18px 0 4px;
+}
+.stat {
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  background: var(--box);
+  text-align: center;
+}
+.stat b { display: block; font-size: 20px; }
+.stat span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+
+.profile-h {
+  margin: 22px 0 8px;
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* Profildeki listeler kart icinde zaten kaydiriliyor. */
+#profile-prizes, #profile-wins { max-height: 260px; }
+.prize-list.totals li { cursor: default; }
+.prize-list.totals li:hover { background: none; }
+.prize-list.totals .when { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
 /* ---------- gecmis penceresi ---------- */
 
@@ -423,7 +528,20 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   font-size: 14px;
 }
 .list.winners li + li { border-top: 1px solid var(--border-soft); }
-.list .nick { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Bos alani tasiyici kapliyor; isim yalnizca metin kadar yer tutuyor ki
+   profil yalnizca isme basildiginda acilsin. */
+.list .nick-cell { flex: 1; min-width: 0; }
+.list .nick {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list .nick.link { cursor: pointer; }
+.list .nick.link:hover { text-decoration: underline; }
 .list .kick { color: var(--muted); font-size: 12px; font-weight: 400; }
 .list .when { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .list li.sub .nick { color: var(--green); }

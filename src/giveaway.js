@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { randomInt } from 'node:crypto';
 import { getFollowAgeDays } from './kick-api.js';
+import { normalizeNick, nickKey } from './nick.js';
+import { localDay } from './export.js';
 
 /** @typedef {'collecting'|'drawing'|'claiming'} Phase */
 
@@ -16,29 +18,33 @@ export const DEFAULT_SETTINGS = {
   claimTimeoutSec: 0,     // 0 -> onay beklenmez (yalnizca tek kazananda gecerli)
 };
 
-const MAX_NICK_LENGTH = 32;
-
 /**
- * "kutu Rionide" -> { ok: true, gameNick: 'Rionide' }
+ * "kutu Rionide"    -> { ok: true, gameNick: 'Rionide' }
+ * "kutu Kral Ahmet" -> { ok: true, gameNick: 'Kral Ahmet' }
  *
  * Kelimeden sonra kullanicinin oyun nicki geliyor; odul Kick hesabina degil
- * o karaktere gidiyor. Kelimenin hemen ardindan bosluk (ya da mesaj sonu)
- * gelmeli, yoksa "kutucuk" gibi mesajlar da eslesirdi.
+ * o karaktere gidiyor. Nick bosluk icerebildigi icin kelimeden SONRASININ
+ * TAMAMI nick sayiliyor - ilk sozcugu almak "Kral Ahmet"i "Kral"a cevirip
+ * ayni kelimeyle baslayan herkesi ayni kisi gosteriyordu.
+ *
+ * Kelimenin hemen ardindan bosluk (ya da mesaj sonu) gelmeli, yoksa
+ * "kutucuk" gibi mesajlar da eslesirdi. Kelimenin kendisi buyuk/kucuk harf
+ * gozetmeden aranir (nick degil, komut o); nick yazildigi gibi kalir.
  */
 export function parseEntry(content, keyword) {
   const text = content.trim();
   const kw = keyword.trim();
 
   if (!kw) {
-    // Kelime yoksa mesajin ilk sozcugunu nick sayiyoruz.
-    return { ok: true, gameNick: text.split(/\s+/)[0]?.slice(0, MAX_NICK_LENGTH) ?? '' };
+    // Kelime yoksa mesajin tamami nick sayiliyor.
+    return { ok: true, gameNick: normalizeNick(text) };
   }
 
   if (!text.toLowerCase().startsWith(kw.toLowerCase())) return { ok: false };
   const rest = text.slice(kw.length);
   if (rest && !/^\s/.test(rest)) return { ok: false };
 
-  return { ok: true, gameNick: rest.trim().split(/\s+/)[0]?.slice(0, MAX_NICK_LENGTH) ?? '' };
+  return { ok: true, gameNick: normalizeNick(rest) };
 }
 
 /**
@@ -58,7 +64,11 @@ export class Giveaway extends EventEmitter {
   settings = { ...DEFAULT_SETTINGS };
   /** @type {Map<string, object>} anahtar: kucuk harfli Kick kullanici adi */
   participants = new Map();
-  /** Ayni oyun nicki farkli Kick hesaplarindan iki kez giremesin. */
+  /**
+   * Ayni oyun nicki farkli Kick hesaplarindan iki kez giremesin.
+   * Nick listede yazildigi gibi durur; burada harf gozetmeyen anahtari
+   * tutuyoruz (nickKey), yoksa 'Rionide'/'rionide' iki kisi sayilirdi.
+   */
   #claimedNicks = new Set();
   /**
    * Bu havuzda kazanmis olanlar. Surekli dinleme modunda her cekilis
@@ -66,6 +76,12 @@ export class Giveaway extends EventEmitter {
    * Havuz sifirlaninca (sifirla / kelime degisimi) temizlenir.
    */
   #wonThisRound = new Set();
+  /**
+   * Turun gunu. Bot gece yarisini gecerse ya da gunlerce acik kalirsa
+   * dunku kazananlar bugun de engelli kalmasin: gun degisince tur
+   * kendiliginden yenilenir. Havuz durur, yalnizca kazanma engeli kalkar.
+   */
+  #roundDay = localDay();
   /** @type {Array<object>} bu turdaki kazananlar */
   winners = [];
   /** Onay bekleyen kazanan ve ondan gelen mesajlar */
@@ -75,19 +91,22 @@ export class Giveaway extends EventEmitter {
   #winnerLog;
   #getPrize;
   #isBanned;
+  #stats;
   /** Panel kanali cozdukten sonra index.js tarafindan atanir. */
   channelSlug = null;
 
   /**
    * @param {() => object|null} getPrize o an dagitilan odulu dondurur
    * @param {(user: string, nick: string) => boolean} isBanned men kontrolu
+   * @param {import('./stats.js').ParticipationStats} [stats] katilim sayaci
    */
-  constructor(proxy, winnerLog, getPrize = () => null, isBanned = () => false) {
+  constructor(proxy, winnerLog, getPrize = () => null, isBanned = () => false, stats = null) {
     super();
     this.#proxy = proxy;
     this.#winnerLog = winnerLog;
     this.#getPrize = getPrize;
     this.#isBanned = isBanned;
+    this.#stats = stats;
   }
 
   /** Men edilen kisiyi havuzdan cikarir (men aninda cagriliyor). */
@@ -97,7 +116,7 @@ export class Giveaway extends EventEmitter {
     if (!p) return false;
 
     this.participants.delete(key);
-    if (p.gameNick) this.#claimedNicks.delete(p.gameNick.toLowerCase());
+    if (p.gameNick) this.#claimedNicks.delete(nickKey(p.gameNick));
     this.#push({ type: 'pool-changed' });
     return true;
   }
@@ -147,6 +166,23 @@ export class Giveaway extends EventEmitter {
     this.participants.clear();
     this.#claimedNicks.clear();
     this.#wonThisRound.clear();
+    this.#roundDay = localDay();
+  }
+
+  /**
+   * Gun degistiyse kazanma engelini kaldirir: dun kazanan bugun yeniden
+   * cekilise girebilir. Havuza dokunmuyoruz - katilimcilar yerinde kalir,
+   * yalnizca "bu turda kazandi" isareti dusuyor.
+   */
+  #rolloverIfNewDay() {
+    const bugun = localDay();
+    if (bugun === this.#roundDay) return;
+
+    this.#roundDay = bugun;
+    if (this.#wonThisRound.size === 0) return;
+
+    this.#wonThisRound.clear();
+    this.#push({ type: 'won-round-changed', wonThisRound: [] });
   }
 
   /**
@@ -162,7 +198,7 @@ export class Giveaway extends EventEmitter {
       const eligible = (!subOnly || p.isSubscriber) && p.subMonths >= minSubMonths;
       if (!eligible) {
         this.participants.delete(key);
-        if (p.gameNick) this.#claimedNicks.delete(p.gameNick.toLowerCase());
+        if (p.gameNick) this.#claimedNicks.delete(nickKey(p.gameNick));
         changed = true;
         continue;
       }
@@ -198,8 +234,6 @@ export class Giveaway extends EventEmitter {
     const { keyword, requireGameNick, subOnly, minSubMonths, subMultiplier } = this.settings;
     const key = msg.sender.username.toLowerCase();
 
-    if (this.participants.has(key)) return;
-
     const parsed = parseEntry(msg.content, keyword);
     if (!parsed.ok) return;
     if (requireGameNick && !parsed.gameNick) return;
@@ -207,10 +241,17 @@ export class Giveaway extends EventEmitter {
     // Men edilenler havuza hic girmez.
     if (this.#isBanned(msg.sender.username, parsed.gameNick)) return;
 
+    // Zaten havuzdaysa yeni mesaji giris degil nick duzeltmesi sayiyoruz.
+    const existing = this.participants.get(key);
+    if (existing) {
+      this.#updateNick(existing, parsed.gameNick);
+      return;
+    }
+
     // Ayni oyun nickini iki farkli Kick hesabi giremesin - odul o karaktere
     // gidiyor, yoksa cok hesapla sans katlanir.
-    const nickKey = parsed.gameNick.toLowerCase();
-    if (nickKey && this.#claimedNicks.has(nickKey)) return;
+    const nickLock = nickKey(parsed.gameNick);
+    if (nickLock && this.#claimedNicks.has(nickLock)) return;
 
     const { isSubscriber, subMonths } = msg.sender;
     if (subOnly && !isSubscriber) return;
@@ -228,8 +269,32 @@ export class Giveaway extends EventEmitter {
       lastWinDays: this.#winnerLog?.daysSinceLastWin(parsed.gameNick) ?? null,
     };
     this.participants.set(key, entry);
-    if (nickKey) this.#claimedNicks.add(nickKey);
+    if (nickLock) this.#claimedNicks.add(nickLock);
     this.#push({ type: 'participant', participant: entry, total: this.participants.size });
+  }
+
+  /**
+   * Havuzdaki biri tekrar yazinca son yazdigi nick gecerli olur - yanlis
+   * yazan kendi duzeltebilsin diye. Hak sayisi degismez, yalnizca nick.
+   *
+   * Nick kilidi de tasinir: eski nick serbest kalir, yenisi bu hesaba
+   * baglanir. Yeni nick baska bir hesapta ise degisiklik yapilmaz, eski
+   * girisi oldugu gibi kalir.
+   */
+  #updateNick(participant, gameNick) {
+    // Nicksiz mesaj ("kutu") mevcut nicki silmesin.
+    if (!gameNick || gameNick === participant.gameNick) return;
+
+    const yeni = nickKey(gameNick);
+    const eski = nickKey(participant.gameNick);
+    // Yalnizca harf duzeltmesi ise (rionide -> Rionide) kilit zaten kendisinde.
+    if (yeni !== eski && this.#claimedNicks.has(yeni)) return;
+
+    if (eski) this.#claimedNicks.delete(eski);
+    this.#claimedNicks.add(yeni);
+    participant.gameNick = gameNick;
+    participant.lastWinDays = this.#winnerLog?.daysSinceLastWin(gameNick) ?? null;
+    this.#push({ type: 'participant-updated', participant });
   }
 
   /**
@@ -245,8 +310,17 @@ export class Giveaway extends EventEmitter {
   async draw() {
     if (this.phase === 'drawing' || this.pendingClaim) return null;
 
+    // Yeni gune girdiysek dunku kazananlar yeniden hak kazanir.
+    this.#rolloverIfNewDay();
+
     this.phase = 'drawing';
     this.winners = [];
+
+    // Katilim sayaci: cekilis anindaki havuzun tamami bir tur sayilir.
+    // Sonuctan bagimsiz sayiyoruz - kimse cikmasa da bu kisiler katildi.
+    // Diske yazmayi beklemiyoruz, cekilis akisini yavaslatmasin.
+    this.#stats?.recordDraw([...this.participants.values()]).catch(() => {});
+
     // Bu havuzda daha once kazananlar tekrar cikmasin.
     const excluded = new Set(this.#wonThisRound);
     const rejected = [];
@@ -442,6 +516,9 @@ export class Giveaway extends EventEmitter {
 
   /** UI'in ekrani sifirdan cizebilmesi icin tam durum. */
   snapshot() {
+    // Panel gece yarisini gecmis bir botu acinca dunku isaretleri gormesin.
+    this.#rolloverIfNewDay();
+
     return {
       phase: this.phase,
       settings: this.settings,

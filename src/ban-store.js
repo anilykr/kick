@@ -1,6 +1,8 @@
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { normalizeNick, nickKey } from './nick.js';
+import { writeJsonAtomic } from './json-file.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek men listesi yanlislikla silinmemeli.
@@ -15,6 +17,9 @@ const FILE = path.join(
  *
  * Hem oyun nicki hem Kick adi saklaniyor ve ikisinden biri tutarsa kisi
  * elenir - boylece Kick hesabini degistirip tekrar girmek ise yaramaz.
+ *
+ * Nick yazildigi gibi saklanir ama eslestirme harf gozetmez: menli birinin
+ * ayni nicki farkli harflerle yazip donmesi engellensin.
  */
 export class BanStore {
   /** @type {Array<{gameNick: string, kickUsername: string, at: string}>} */
@@ -36,14 +41,13 @@ export class BanStore {
   }
 
   #reindex() {
-    this.#nicks = new Set(this.#entries.map((e) => e.gameNick?.toLowerCase()).filter(Boolean));
+    this.#nicks = new Set(this.#entries.map((e) => nickKey(e.gameNick)).filter(Boolean));
     this.#users = new Set(this.#entries.map((e) => e.kickUsername?.toLowerCase()).filter(Boolean));
   }
 
   isBanned(kickUsername, gameNick) {
-    return (
-      this.#users.has(kickUsername?.toLowerCase()) || this.#nicks.has(gameNick?.toLowerCase())
-    );
+    const nick = nickKey(gameNick);
+    return this.#users.has(kickUsername?.toLowerCase()) || (Boolean(nick) && this.#nicks.has(nick));
   }
 
   list() {
@@ -55,7 +59,7 @@ export class BanStore {
     if (this.isBanned(kickUsername, gameNick)) return this.#entries;
 
     this.#entries.unshift({
-      gameNick: gameNick ?? '',
+      gameNick: normalizeNick(gameNick),
       kickUsername: kickUsername ?? '',
       at: new Date().toISOString(),
     });
@@ -64,11 +68,14 @@ export class BanStore {
     return this.#entries;
   }
 
-  /** Kayit, oyun nicki ya da Kick adi ile kaldirilabilir. */
+  /** Kayit, oyun nicki (birebir) ya da Kick adi ile kaldirilabilir. */
   async remove(key) {
-    const k = String(key).toLowerCase();
+    const nick = nickKey(key);
+    const user = String(key ?? '').toLowerCase();
+    // Bos anahtar, nicki bos olan kayitlari silmesin.
+    if (!nick && !user) return this.#entries;
     this.#entries = this.#entries.filter(
-      (e) => e.gameNick?.toLowerCase() !== k && e.kickUsername?.toLowerCase() !== k,
+      (e) => nickKey(e.gameNick) !== nick && e.kickUsername?.toLowerCase() !== user,
     );
     this.#reindex();
     await this.#persist();
@@ -76,12 +83,8 @@ export class BanStore {
   }
 
   async #persist() {
-    // Once gecici dosyaya yazip tasiyoruz: yazma sirasinda cokme olursa
-    // mevcut liste bozulmasin.
-    const tmp = `${FILE}.tmp`;
     try {
-      await writeFile(tmp, JSON.stringify(this.#entries, null, 2));
-      await rename(tmp, FILE);
+      await writeJsonAtomic(FILE, this.#entries);
     } catch (err) {
       console.error(`❌ men listesi yazılamadı: ${err.message}`);
     }

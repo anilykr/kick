@@ -42,6 +42,7 @@ doğrudan chat'e bağlanır.
 - **Günlük kazanan listesi** — sağ sütun her çekiliş günü sıfırdan başlar;
   tüm geçmiş **📜 Geçmiş** penceresinde günlere ayrılmış olarak durur
 - Tekrar kazanma engeli (son X gün içinde kazanan nickler çekilişe girmez)
+- **Aynı turda tekrar kazanma yok, ertesi gün serbest** (aşağıda)
 - Sadece aboneler + minimum abonelik ayı
 - Abone hak çarpanı (aboneler havuzda N kez yer alır)
 - Minimum takip süresi (gün) — varsayılan kapalı, açıksa panel gerekir
@@ -64,8 +65,26 @@ kutu Rionide
 ```
 
 - `kutucuk Rionide` **eşleşmez** — kelimeden sonra boşluk şart
-- `kutu Rionide bol şans` → nick `Rionide`, gerisi yok sayılır
+- Kelimeden **sonrasının tamamı** nick sayılır: `kutu Kral Ahmet` → `Kral Ahmet`
+  (oyun nickleri boşluk içerebiliyor; sadece ilk kelimeyi almak farklı
+  kişileri aynı sanıp ikincisini havuza sokmuyordu)
+- Bu yüzden `kutu Rionide bol şans` → nick `Rionide bol şans` olur;
+  katılımcılar kelimeden sonra sadece nicklerini yazmalı
+- Nick **yazıldığı gibi** saklanır — listede, duyuruda ve dışa aktarımda
+  katılımcının yazdığı hâliyle görünür
+- **Karşılaştırma harf gözetmez:** `Rionide`, `rionide` ve `RIONIDE` aynı
+  karakterdir. Aynı kural men listesi ve bekleme süresi için de geçerli, yani
+  harf değiştirerek ikinci kez katılmak ya da menden kaçmak işe yaramaz.
+  Türkçe `I/İ` çiftleri de eşitlenir (`IŞIK` = `Işık` = `ışık`); diğer Türkçe
+  harfler ayırt edici kalır (`Şahin` ≠ `Sahin`)
+- Kelimenin kendisi de büyük/küçük harf gözetmez: `KUTU Rionide` de geçerli
 - Aynı oyun nickini iki farklı Kick hesabı giremez (ilk yazan sayılır)
+- **Aynı kişi tekrar yazarsa son yazdığı nick geçerli olur** — nickini yanlış
+  yazan kendi düzeltebilsin diye. Hak sayısı değişmez, sadece nick; eski nick
+  serbest kalır. Nick başka bir hesapta ise değişiklik yapılmaz — yalnızca
+  harf düzeltmesiyse (`rionide` → `Rionide`) kilit zaten kendisinde olduğu
+  için geçer. Nicksiz mesaj (`kutu`) kayıtlı nicki silmez
+- Çekiliş çekilirken (animasyon sırasında) havuz donuk: nick değiştirilemez
 - "Oyun nicki zorunlu" kapatılırsa nicksiz katılım da kabul edilir
 
 Profil adresi `.env` içindeki `PROFILE_URL_TEMPLATE` ile belirlenir,
@@ -170,6 +189,46 @@ güne ait TXT indirme bağlantısı.
 > Bot gece yarısını geçerse panel kendiliğinden yeni güne döner, yenilemene
 > gerek yok.
 
+## Tekrar kazanma
+
+İki ayrı fren var:
+
+**1. Tur içi engel (her zaman açık).** Bir çekilişte kazanan, aynı havuzdan
+tekrar çekilmez — arka arkaya çekilişlerde aynı kişi üst üste çıkmasın diye.
+Bu işaret **gün değişince kendiliğinden düşer**: dün kazanan bugün yeniden
+çekilişe girer, bot kapatılmasa ve sıfırlanmasa bile. Gece yarısını geçmek
+yeter, 24 saat beklemek gerekmez.
+
+> Gün değişiminde **havuz boşalmaz**, yalnızca kazanma işareti düşer —
+> gece yarısını geçen bir çekiliş yarıda katılımcılarını kaybetmesin diye.
+> Havuzu temizlemek için **Sıfırla** ya da anahtar kelimeyi değiştir.
+
+**2. Tekrar Kazanma Engeli (ayar, varsayılan 0 = kapalı).** Son N gün içinde
+kazanmış **oyun nickleri** çekilişten elenir. Sayaç **takvim günü** sayar,
+24 saat değil: dün 23:00'te kazanan bugün 01:00'de "1 gün önce kazanmış"
+olur. Yani `1 gün`, "bugün kazanan yarın tekrar girebilir" demektir.
+
+## Katılımcı profili
+
+Listelerdeki (katılımcılar, kazananlar, men edilenler, geçmiş) **isme
+tıklayınca** o kişinin profili açılır:
+
+- Oyun nicki ve o karakteri oynadığı Kick hesapları — nick değiştirse de
+  aynı karakter olarak tanınır
+- Katıldığı çekiliş sayısı, kazandığı çekiliş sayısı, kazanma oranı
+- Son kazanmasından bu yana kaç gün geçtiği
+- Kazandığı ödüllerin toplamı (aynı ödülden kaç kez, toplam kaç adet) ve
+  tarihiyle birlikte kazanma geçmişi
+- Şu an havuzda mı, bu turda kazandı mı, menli mi, abone mi
+
+Katılım sayısı `stats.json` dosyasında tutulur ve **her çekilişte** işlenir:
+çekiliş anında havuzda olan herkes bir tur saymış olur (mesaj başına değil —
+aynı turda kaç kez yazarsa yazsın bir kez sayılır).
+
+> Kazanma oranı yalnızca sayacın gördüğü çekilişleri kapsar. Katılım sayacı
+> kazanan kaydından sonra eklendiği için daha eski kazanmalar orana girmez;
+> "kazandığı çekiliş" sayısı ise tüm geçmişi gösterir.
+
 ## Kazananları dışa aktarma
 
 Kazananlar sütununun altındaki tarih kutusundan günü seç, **⬇ TXT indir**
@@ -258,6 +317,63 @@ Yazma tarafı resmi API ile yapılıyor, OAuth 2.1 + PKCE gerekiyor:
 Token `.tokens.json` dosyasına yazılır ve süresi dolunca otomatik yenilenir.
 Yetki yoksa çekiliş yine çalışır, sadece duyuru gönderilmez.
 
+## Temalar
+
+Ayarlar sütunundaki **🎨 Tema** düğmesi tema penceresini açar. Seçim anında
+uygulanır ve tarayıcıda (`localStorage`) saklanır; panel her açılışta aynı
+temayla gelir.
+
+| Tema | Görünüm |
+|---|---|
+| **Kick** (varsayılan) | Karanlık panel, yeşil vurgu — [public/style.css](public/style.css) |
+| **Oyun Harmanı** | Altın çerçeve, kırmızı bayrak başlıklar, parşömen listeler — [public/theme-oyun.css](public/theme-oyun.css) |
+
+"Oyun Harmanı" oyunun altın/parşömen dünyasını Kick panelinin karanlık
+yüzüyle birleştirir: kabuk, ayarlar ve butonlar koyu kalır; listeler, çekiliş
+sahnesi ve pencereler parşömen zemine geçer.
+
+### Yeni tema eklemek
+
+1. `public/theme-<ad>.css` yaz, **tüm kuralları** `[data-theme="<ad>"]` ile
+   kapsa (`:root` altındaki değişkenler dahil)
+2. [index.html](public/index.html) içine `<link>` ekle
+3. [app.js](public/app.js) içindeki `TEMALAR` dizisine bir satır ekle
+
+Tema dosyası çoğunlukla **değişken tanımından ibarettir**: `:root` koyu paleti
+tanımlar, tema dosyası onu ezer. "Oyun Harmanı" ayrıca `.box`, `.modal-card`
+ve `.log-cols > div` içinde aynı değişkenleri parşömen değerleriyle yeniden
+tanımlar — bu yüzden liste, buton, girdi kuralları tek tek elden geçirilmeden
+iki yüzeyde de doğru renge oturur.
+
+> Renk eklerken `var(--…)` kullan, sabit hex yazma — yoksa açık zeminli bir
+> temada okunmayan yazı çıkar. Parşömen tonları WCAG AA (4.5:1) geçecek
+> şekilde koyu seçildi; `--green` orada parlak Kick yeşili değil koyu
+> yeşildir.
+
+## Testler
+
+```bash
+npm test
+```
+
+Bağımlılık yok, Node'un kendi test koşucusu (`node --test`) kullanılıyor.
+Kapsam: nick ayrıştırma, havuz kuralları (aynı nicki iki kişi yazarsa, nick
+düzeltme, men, ayar değişimi), çekiliş/bekleme süresi/kazanan onayı, kalıcı
+kayıtlar ve dışa aktarım. Testler `KICK_DATA_DIR` ile geçici dizine
+yazar — gerçek `winners.json` / `banned.json` dosyalarına dokunmaz.
+
+Kapsam dışı: Pusher bağlantısı, OAuth, ödül sayfası kazıma, takip süresi
+kontrolü (ağ gerektiriyor) ve panel arayüzü.
+
+| Dosya | Kapsam |
+|---|---|
+| [tests/parse.test.js](tests/parse.test.js) | Mesajdan nick çıkarma, nick normalleştirme |
+| [tests/pool.test.js](tests/pool.test.js) | Katılım, nick çakışması, düzeltme, men, ayarlar |
+| [tests/draw.test.js](tests/draw.test.js) | Çekiliş, bekleme süresi, kazanan onayı |
+| [tests/profile.test.js](tests/profile.test.js) | Katılım sayacı ve profil birleştirme |
+| [tests/stores.test.js](tests/stores.test.js) | Men listesi ve kazanan kaydı (diske yazan) |
+| [tests/export.test.js](tests/export.test.js) | Kazanan listesi dışa aktarımı |
+
 ## Dosyalar
 
 | Dosya | Görev |
@@ -268,6 +384,10 @@ Yetki yoksa çekiliş yine çalışır, sadece duyuru gönderilmez.
 | [src/browser-proxy.js](src/browser-proxy.js) | Cloudflare'a takılan istekleri panele yaptırır |
 | [src/channel-cache.js](src/channel-cache.js) | chatroom_id'yi diske yazar, panel bağımlılığını kaldırır |
 | [src/winner-log.js](src/winner-log.js) | Kalıcı kazanan kaydı (oyun nicki anahtarlı) |
+| [src/stats.js](src/stats.js) | Katılım sayacı — kim kaç çekilişe girdi |
+| [src/profile.js](src/profile.js) | Profil özeti (kayıt + sayaç + canlı durum) |
+| [src/nick.js](src/nick.js) | Oyun nicki normalleştirme ve eşleştirme |
+| [src/json-file.js](src/json-file.js) | Sıraya dizilmiş atomik JSON yazma |
 | [src/prize-scraper.js](src/prize-scraper.js) | Eşya sayfasından ad + görsel çıkarır |
 | [src/prize-store.js](src/prize-store.js) | Kalıcı ödül listesi ve aktif ödül |
 | [src/ban-store.js](src/ban-store.js) | Kalıcı men listesi |
@@ -275,6 +395,7 @@ Yetki yoksa çekiliş yine çalışır, sadece duyuru gönderilmez.
 | [src/kick-api.js](src/kick-api.js) | Kick uçları (resmi + gayriresmi) |
 | [src/server.js](src/server.js) | HTTP + SSE + kontrol API'si |
 | [src/oauth.js](src/oauth.js) | OAuth 2.1 PKCE akışı ve token yenileme |
+| [public/theme-oyun.css](public/theme-oyun.css) | "Oyun Harmanı" teması (data-theme ile kapsanmış) |
 | [public/](public/) | Kontrol paneli ve çark animasyonu |
 
 ## Uyarı

@@ -278,6 +278,16 @@ function handle(e) {
       renderParticipants();
       break;
 
+    case 'participant-updated': {
+      // Katilimci nickini duzeltti; listedeki yerini koruyarak degistiriyoruz.
+      const i = state.participants.findIndex(
+        (p) => p.username.toLowerCase() === e.participant.username.toLowerCase(),
+      );
+      if (i !== -1) state.participants[i] = e.participant;
+      renderParticipants();
+      break;
+    }
+
     case 'won-round-changed':
       state.wonThisRound = e.wonThisRound;
       break;
@@ -454,10 +464,18 @@ function row({ gameNick, kickUsername, when, cls, prize, actions = [] }) {
 
   if (prize?.image) li.append(prizeThumb(prize, 'mini'));
 
+  // Odul listesindeki gibi: tiklanabilir alan metin kadar, satirin bos yeri
+  // degil. Bos alani tasiyici kapliyor.
+  const nickCell = document.createElement('span');
+  nickCell.className = 'nick-cell';
+
   const nick = document.createElement('span');
-  nick.className = 'nick';
+  nick.className = 'nick link';
   nick.textContent = gameNick || kickUsername;
-  li.append(nick);
+  nick.title = `${gameNick || kickUsername} — profili aç`;
+  nick.onclick = () => openProfile({ gameNick, kickUsername });
+  nickCell.append(nick);
+  li.append(nickCell);
 
   if (gameNick && kickUsername) {
     const kick = document.createElement('span');
@@ -593,9 +611,245 @@ $('prize-modal').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // Profil digerlerinin ustunde acildigi icin once o kapanir.
+  if (!$('profile-modal').hidden) return closeProfile();
+  if (!$('theme-modal').hidden) return closeThemes();
   if (!$('prize-modal').hidden) closePrizes();
   if (!$('history-modal').hidden) closeHistory();
 });
+
+/* ---------- temalar ---------- */
+
+/**
+ * Temalar. `attr` degeri <html data-theme="..."> icine yaziliyor; bos ise
+ * varsayilan (style.css'teki Kick temasi) kaliyor. Yeni tema eklemek icin
+ * buraya bir satir ve bir CSS dosyasi yeterli.
+ *
+ * `swatch` renkleri yalnizca penceredeki onizleme seridi icin.
+ */
+const TEMALAR = [
+  {
+    id: 'kick',
+    ad: 'Kick',
+    aciklama: 'Varsayılan: karanlık panel, yeşil vurgu.',
+    swatch: ['#131313', '#1a1a1a', '#4ef04e', '#f0f0f0'],
+  },
+  {
+    id: 'oyun',
+    ad: 'Oyun Harmanı',
+    aciklama: 'Altın çerçeve ve kırmızı bayrak başlıklar; listeler parşömen.',
+    swatch: ['#1a140d', '#c8983f', '#8d1d1d', '#eddcb6'],
+  },
+];
+
+const okuTema = () => {
+  try {
+    return localStorage.getItem('tema') || 'kick';
+  } catch {
+    return 'kick';
+  }
+};
+
+function temaUygula(id) {
+  // Varsayilan tema nitelik istemiyor: style.css zaten o.
+  if (id === 'kick') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = id;
+
+  try {
+    localStorage.setItem('tema', id);
+  } catch { /* localStorage kapaliysa secim yalnizca bu oturumda gecerli */ }
+  renderThemes();
+}
+
+const openThemes = () => { $('theme-modal').hidden = false; renderThemes(); };
+const closeThemes = () => { $('theme-modal').hidden = true; };
+
+$('btn-theme').onclick = openThemes;
+$('theme-close').onclick = closeThemes;
+$('theme-modal').addEventListener('click', (e) => {
+  if (e.target === $('theme-modal')) closeThemes();
+});
+
+function renderThemes() {
+  const secili = okuTema();
+
+  $('theme-list').replaceChildren(
+    ...TEMALAR.map((t) => {
+      const li = document.createElement('li');
+      if (t.id === secili) li.className = 'active';
+      li.onclick = () => temaUygula(t.id);
+
+      const swatch = document.createElement('span');
+      swatch.className = 'theme-swatch';
+      swatch.append(...t.swatch.map((c) => {
+        const s = document.createElement('i');
+        s.style.background = c;
+        return s;
+      }));
+
+      const body = document.createElement('span');
+      body.className = 'theme-body';
+      const ad = document.createElement('b');
+      ad.textContent = t.ad;
+      const aciklama = document.createElement('span');
+      aciklama.textContent = t.aciklama;
+      body.append(ad, aciklama);
+
+      const tik = document.createElement('span');
+      tik.className = 'theme-check';
+      tik.textContent = t.id === secili ? '✓' : '';
+
+      li.append(swatch, body, tik);
+      return li;
+    }),
+  );
+}
+
+/* ---------- katilimci profili ---------- */
+
+const closeProfile = () => { $('profile-modal').hidden = true; };
+
+$('profile-close').onclick = closeProfile;
+$('profile-modal').addEventListener('click', (e) => {
+  if (e.target === $('profile-modal')) closeProfile();
+});
+
+/**
+ * Listede isme tiklayinca acilir. Kimlik oyun nicki; Kick adi yalnizca nicki
+ * olmayanlar ve gecmiste nick degistirmis olanlar icin yedek anahtar.
+ */
+async function openProfile({ gameNick, kickUsername }) {
+  $('profile-modal').hidden = false;
+  renderProfile(null); // once bekleme hali, istek gecikirse eski veri kalmasin
+
+  const q = new URLSearchParams({ nick: gameNick ?? '', user: kickUsername ?? '' });
+  try {
+    renderProfile(await fetch(`/api/profile?${q}`).then((r) => r.json()));
+  } catch {
+    log('profil bilgisi alınamadı', true);
+    closeProfile();
+  }
+}
+
+function renderProfile(p) {
+  const ad = p?.gameNick || p?.kickUsername || '…';
+  $('profile-nick').textContent = ad;
+
+  const link = $('profile-link');
+  link.hidden = !p?.gameNick;
+  if (p?.gameNick) {
+    link.href = profileLink(p.gameNick);
+    link.title = `${p.gameNick} — oyun profilini aç`;
+  }
+
+  // Kick adi ile oyun nicki ayri kimlikler; ayni karakteri birden fazla
+  // hesaptan oynamis olabilir, hepsini gosteriyoruz.
+  const hesaplar = p?.kickUsernames?.length ? p.kickUsernames : [p?.kickUsername].filter(Boolean);
+  $('profile-kick').textContent = hesaplar.length
+    ? `Kick: ${hesaplar.join(' · ')}`
+    : 'Kick hesabı bilinmiyor';
+
+  $('profile-tags').replaceChildren(...(p ? profileTags(p) : []));
+
+  $('stat-draws').textContent = p?.draws ?? '—';
+  $('stat-wins').textContent = p?.winCount ?? '—';
+
+  const rate = $('stat-rate');
+  rate.textContent = p?.winRate == null ? '—' : `%${Math.round(p.winRate * 100)}`;
+  // Katilim sayaci kazanan kaydindan sonra eklendi; oran yalnizca sayilan
+  // turleri kapsiyor, eski kazanmalar oraninin disinda.
+  rate.title = p?.winRate == null
+    ? 'Henüz sayılmış çekiliş yok'
+    : `${p.ratedWins} / ${p.draws} çekiliş (yalnızca katılım sayacı açıldıktan sonrası)`;
+
+  $('stat-last').textContent = gunFarki(p);
+
+  const prizes = p?.prizes ?? [];
+  $('profile-prizes-empty').hidden = prizes.length > 0;
+  $('profile-prizes').replaceChildren(...prizes.map(prizeTotalRow));
+
+  const wins = p?.wins ?? [];
+  $('profile-wins-empty').hidden = wins.length > 0;
+  $('profile-wins').replaceChildren(...wins.map(winRow));
+}
+
+/** "kaç gündür kazanamadığı" — hiç kazanmamis olabilir. */
+function gunFarki(p) {
+  if (!p) return '—';
+  if (p.daysSinceLastWin == null) return 'hiç kazanmadı';
+  if (p.daysSinceLastWin === 0) return 'bugün kazandı';
+  return `${p.daysSinceLastWin} gün`;
+}
+
+function profileTags(p) {
+  const tags = [];
+  const ekle = (text, cls) => {
+    const s = document.createElement('span');
+    s.className = `tag ${cls}`;
+    s.textContent = text;
+    tags.push(s);
+  };
+
+  if (p.banned) ekle('men edilmiş', 'bad');
+  if (p.inPool) ekle('şu an havuzda', 'good');
+  if (p.wonThisRound) ekle('bu turda kazandı', 'good');
+  if (p.isSubscriber) ekle(`abone · ${p.subMonths} ay · ${p.entries} hak`, 'sub');
+  return tags;
+}
+
+/** Ayni odulden toplam kac tane kazanmis. */
+function prizeTotalRow(g) {
+  const li = document.createElement('li');
+  li.append(prizeThumb({ name: g.name, count: g.total, image: g.image }));
+
+  const cell = document.createElement('span');
+  cell.className = 'name-cell';
+  const name = document.createElement(g.url ? 'a' : 'span');
+  name.className = 'name';
+  name.textContent = g.name;
+  if (g.url) {
+    name.href = g.url;
+    name.target = '_blank';
+    name.rel = 'noopener';
+  }
+  cell.append(name);
+
+  const when = document.createElement('span');
+  when.className = 'when';
+  when.textContent = g.times > 1 ? `${g.times} kez · toplam ${g.total}` : `${g.total} adet`;
+
+  li.append(cell, when);
+  return li;
+}
+
+/** Kazanma gecmisindeki tek satir. */
+function winRow(w) {
+  const li = document.createElement('li');
+  if (w.prize?.image) li.append(prizeThumb(w.prize, 'mini'));
+
+  const cell = document.createElement('span');
+  cell.className = 'nick-cell';
+  const name = document.createElement('span');
+  name.className = 'nick';
+  name.textContent = w.prize
+    ? `${w.prize.name}${(w.prize.count ?? 1) > 1 ? ` ×${w.prize.count}` : ''}`
+    : 'ödülsüz';
+  cell.append(name);
+  li.append(cell);
+
+  if (w.keyword) {
+    const kw = document.createElement('span');
+    kw.className = 'kick';
+    kw.textContent = w.keyword;
+    li.append(kw);
+  }
+
+  const when = document.createElement('span');
+  when.className = 'when';
+  when.textContent = fmtDate(w.at);
+  li.append(when);
+  return li;
+}
 
 function renderPrizes() {
   const prize = activePrize();
@@ -617,13 +871,20 @@ function renderPrizes() {
       li.title = 'Bu ödülü aktif yap';
       li.onclick = () => post('/api/prizes/active', { id: p.id });
 
+      // Bagi metnin genisligiyle sinirli tutuyoruz: satirin bos kalan yerine
+      // basmak esya sayfasini degil, odulu aktif yapmali.
+      const nameCell = document.createElement('span');
+      nameCell.className = 'name-cell';
+
       const name = document.createElement('a');
       name.className = 'name';
       name.textContent = p.name;
       name.href = p.url;
       name.target = '_blank';
       name.rel = 'noopener';
+      name.title = `${p.name} — eşya sayfasını aç`;
       name.onclick = (ev) => ev.stopPropagation();
+      nameCell.append(name);
 
       const count = document.createElement('input');
       count.type = 'number';
@@ -644,7 +905,7 @@ function renderPrizes() {
         post('/api/prizes/remove', { id: p.id });
       };
 
-      li.append(prizeThumb(p), name, count, rm);
+      li.append(prizeThumb(p), nameCell, count, rm);
       return li;
     }),
   );

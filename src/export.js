@@ -22,6 +22,23 @@ export function localDay(date = new Date()) {
 }
 
 /**
+ * Iki tarih arasindaki TAKVIM gunu farki.
+ *
+ * 24 saat degil gun degisimi sayiliyor: dun 23:00'te kazanan bugun 01:00'de
+ * "1 gun once kazanmis" olur. Yayinci da bekleme suresini boyle dusunuyor -
+ * "1 gun" dedigi sey "ertesi gun serbest" demek.
+ */
+export function daysBetween(from, to = new Date()) {
+  const geceYarisi = (d) => {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return x.getTime();
+  };
+  // Yaz saati gecislerinde gun 23 ya da 25 saat surer; yuvarlama duzeltir.
+  return Math.round((geceYarisi(to) - geceYarisi(from)) / 86_400_000);
+}
+
+/**
  * @param {Array<object>} entries winners.json kayitlari (kronolojik)
  * @param {string|null} day 'YYYY-MM-DD'; null ise tum kayitlar
  * @returns {{text: string, count: number, day: string|null}}
