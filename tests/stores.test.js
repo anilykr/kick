@@ -178,6 +178,38 @@ describe('Kazanan kaydi', () => {
     assert.equal(log.daysSinceLastWin('Rionide'), 0);
   });
 
+  test('kazanma kaydi iptal edilebilir', async () => {
+    const kayit = await log.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: null });
+    await log.record({ gameNick: 'Kral Ahmet', kickUsername: 'veli', prize: null });
+
+    const silinen = await log.remove({ at: kayit.at, gameNick: 'Rionide' });
+    assert.equal(silinen.kickUsername, 'ali');
+    // Iptal edilen kazanma artik gecmiste yok: bekleme suresini de etkilemez.
+    assert.equal(log.lastWin('Rionide'), null);
+    assert.equal(log.daysSinceLastWin('Rionide'), null);
+    // Digerine dokunulmamis.
+    assert.equal(log.lastWin('Kral Ahmet').kickUsername, 'veli');
+  });
+
+  test('iptal diske yazilir', async () => {
+    const kayit = await log.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: null });
+    await log.remove({ at: kayit.at, gameNick: 'Rionide' });
+
+    const yeni = new WinnerLog();
+    await yeni.load();
+    assert.equal(yeni.size, 0);
+  });
+
+  test('yanlis nickle iptal istegi kaydi silmez', async () => {
+    const kayit = await log.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: null });
+    assert.equal(await log.remove({ at: kayit.at, gameNick: 'Baskasi' }), null);
+    assert.equal(log.size, 1);
+  });
+
+  test('olmayan kayit icin iptal null doner', async () => {
+    assert.equal(await log.remove({ at: '2020-01-01T00:00:00.000Z' }), null);
+  });
+
   test('bugunun kazananlari en yeniden eskiye siralanir', async () => {
     await log.record({ gameNick: 'Birinci', kickUsername: 'ali', prize: null });
     await log.record({ gameNick: 'Ikinci', kickUsername: 'veli', prize: null });

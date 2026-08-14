@@ -12,6 +12,8 @@ const state = {
   wonThisRound: [],
   phase: 'collecting',
   animating: false,
+  // Onay bekleyen kazanan; kayda gecmedigi icin listede ayri gosteriliyor.
+  claimWinner: null,
   profileUrl: 'https://dwar.gen.tr/user_info.php?nick={nick}',
 };
 
@@ -31,7 +33,7 @@ const fmtDate = (iso) =>
 
 const SETTING_IDS = [
   'keyword', 'requireGameNick', 'subOnly', 'minSubMonths', 'subMultiplier',
-  'minFollowDays', 'cooldownDays', 'winnerCount',
+  'minFollowDays', 'cooldownDays',
 ];
 
 for (const id of ['minSubMonths', 'subMultiplier', 'minFollowDays', 'cooldownDays']) {
@@ -70,9 +72,6 @@ function updateLiveHint(s) {
   $('live-hint').textContent = s.keyword
     ? `Dinleniyor: "${s.keyword} OyunNicki"`
     : "Dinleniyor: chat'e yazan herkes";
-  // Onay akisi sirayla islemedigi icin yalnizca tek kazananda geciyor.
-  $('claimEnabled').closest('.toggle').title =
-    Number(s.winnerCount) > 1 ? 'Kazanan onayı yalnızca tek kazananlı çekilişte çalışır' : '';
 }
 
 // Ayarlar canli uygulaniyor; yazarken her tusa istek atmamak icin bekletiyoruz.
@@ -223,6 +222,8 @@ function handle(e) {
         activePrizeId: e.activePrizeId ?? null,
         banned: e.banned ?? [],
         wonThisRound: e.wonThisRound ?? [],
+        // Sayfa yenilendiginde onay bekleyen varsa listede o gorunsun.
+        claimWinner: e.pendingClaim ? e.winners?.[0] ?? null : null,
       });
       applySettings(e.settings);
       renderAll();
@@ -258,14 +259,8 @@ function handle(e) {
       break;
 
     case 'settings':
-      if (e.poolCleared) {
-        state.participants = [];
-        state.wonThisRound = [];
-        hideOverlay();
-        renderParticipants();
-        renderWinners();
-        log(`yeni çekiliş — kelime: ${e.settings.keyword || '(yok)'}`);
-      }
+      // Ayar degisikligi havuzu bosaltmaz; yeni kurala uymayanlar
+      // 'pool-changed' ile dusuruluyor.
       break;
 
     case 'pool-changed':
@@ -297,24 +292,39 @@ function handle(e) {
       state.winners = state.winners.filter(
         (w) => w.username.toLowerCase() !== e.username.toLowerCase(),
       );
+      // Onay bekleyen kisi geri alindiysa "onay bekliyor" satiri da kalksin.
+      if (state.claimWinner?.username?.toLowerCase() === e.username.toLowerCase()) {
+        state.claimWinner = null;
+      }
       renderWinners();
       log(`${e.username} tekrar çekilişe dahil edildi`);
       break;
 
     case 'winner':
       state.winners = e.winners;
-      renderWinners();
-      spin(e.winners);
-      for (const w of e.winners) {
-        log(`kazanan: ${displayName(w)} — ${w.poolSize} hak arasından`);
-        if (w.previousWin) {
-          log(`⚠ ${w.gameNick} daha önce kazanmış: ${fmtDate(w.previousWin.at)}`, true);
+      // Onay bekleniyorsa kazanan listede "onay bekliyor" satiri olarak
+      // gorunur; beklenmiyorsa kayda gectigi icin todayWinners'tan gelir.
+      // Ikisini birden gostermek ayni ismi iki kez yazdiriyordu.
+      state.claimWinner = e.claim ? e.winners[0] : null;
+      // Spoiler yok: cark donerken ne liste ne kayit kazanani gostersin.
+      spin(e.winners, () => {
+        for (const w of e.winners) {
+          log(`kazanan: ${displayName(w)} — ${w.poolSize} hak arasından`);
+          if (w.previousWin) {
+            log(`⚠ ${w.gameNick} daha önce kazanmış: ${fmtDate(w.previousWin.at)}`, true);
+          }
         }
-      }
+      });
       break;
 
     case 'winner-logged':
       state.todayWinners.unshift(e.entry);
+      renderWinners();
+      break;
+
+    case 'winners-updated':
+      // Yayinci bir odulu iptal etti; gunun listesi sunucudan tazelendi.
+      state.todayWinners = e.todayWinners ?? [];
       renderWinners();
       break;
 
@@ -337,6 +347,8 @@ function handle(e) {
     case 'claim-confirmed':
       stopClaimTimer();
       $('claim-timer').textContent = 'onaylandı ✓';
+      // Onaylandi: artik kayittan (todayWinners) gelecek.
+      state.claimWinner = null;
       renderWinners();
       log(`${e.username} onayladı`);
       break;
@@ -344,6 +356,7 @@ function handle(e) {
     case 'claim-timeout':
       endClaim();
       state.winners = [];
+      state.claimWinner = null;
       renderWinners();
       log(`${e.username} süreyi kaçırdı`, true);
       break;
@@ -356,6 +369,7 @@ function handle(e) {
       state.participants = [];
       state.winners = [];
       state.wonThisRound = [];
+      state.claimWinner = null;
       hideOverlay();
       renderParticipants();
       renderWinners();
@@ -530,6 +544,14 @@ function renderParticipants() {
 }
 
 function renderWinners() {
+  // Cark donerken kazanan listeye dusmesin - sonucu spoiler'lardi.
+  // Animasyon bitince spin() yeniden cizdiriyor.
+  if (state.animating) {
+    state.winnersDirty = true;
+    return;
+  }
+  state.winnersDirty = false;
+
   const won = new Set(state.wonThisRound);
 
   // Bu turda kazananlar icin "yeniden dahil et" butonu.
@@ -537,25 +559,46 @@ function renderWinners() {
     won.has(username.toLowerCase())
       ? [actionButton({
           label: '↩',
-          title: `${username} — tekrar çekilişe sok`,
+          title: `${username} — ödülü dursun, tekrar çekilişe gir`,
           cls: 'good',
           onClick: () => post('/api/reinclude', { username }),
         })]
       : [];
 
-  const pending = state.winners.filter((w) => !w.confirmed);
+  /** Odulu iptal et: kayittan sil ve kisiyi cekilise geri al. */
+  const cancel = (entry) =>
+    actionButton({
+      label: '✕',
+      title: `${entry.gameNick || entry.kickUsername} — ödülü iptal et ve çekilişe geri al`,
+      cls: 'danger',
+      onClick: async () => {
+        const ad = entry.gameNick || entry.kickUsername;
+        if (!confirm(`${ad} kazancı iptal edilsin mi?\nKayıttan silinir ve çekilişe geri alınır.`)) {
+          return;
+        }
+        const res = await post('/api/cancel-win', { at: entry.at, gameNick: entry.gameNick });
+        log(res.ok ? `${ad} ödülü iptal edildi, çekilişe geri alındı` : 'iptal edilemedi', !res.ok);
+      },
+    });
+
   const rows = [
-    ...pending.map((w) =>
-      row({
-        gameNick: w.gameNick, kickUsername: w.username, when: 'onay bekliyor',
-        cls: 'pending', prize: w.prize, actions: reinclude(w.username),
-      }),
-    ),
+    // Onay bekleyen kazanan henuz kayda gecmedi; ayri satir olarak duruyor.
+    ...(state.claimWinner
+      ? [row({
+          gameNick: state.claimWinner.gameNick,
+          kickUsername: state.claimWinner.username,
+          when: 'onay bekliyor',
+          cls: 'pending',
+          prize: state.claimWinner.prize,
+          actions: reinclude(state.claimWinner.username),
+        })]
+      : []),
     // Bot gece yarisini gecerse liste kendiliginden yeni gune donsun.
     ...state.todayWinners.filter((e) => localDayOf(e.at) === todayLocal()).map((e) =>
       row({
         gameNick: e.gameNick, kickUsername: e.kickUsername,
-        when: fmtDate(e.at), prize: e.prize, actions: reinclude(e.kickUsername),
+        when: fmtDate(e.at), prize: e.prize,
+        actions: [...reinclude(e.kickUsername), cancel(e)],
       }),
     ),
   ];
@@ -751,8 +794,13 @@ function renderProfile(p) {
 
   $('profile-tags').replaceChildren(...(p ? profileTags(p) : []));
 
+  // Olcu birimi gun: bir gunde yapilan tum cekilisler tek cekilis sayilir.
   $('stat-draws').textContent = p?.draws ?? '—';
+  $('stat-draws').parentElement.title = 'Bir günde yapılan tüm çekilişler tek çekiliş sayılır';
   $('stat-wins').textContent = p?.winCount ?? '—';
+  $('stat-wins').parentElement.title = p
+    ? `${p.prizeCount} ödül kaydı — aynı gün kazanılanlar tek çekiliş sayılır`
+    : '';
 
   const rate = $('stat-rate');
   rate.textContent = p?.winRate == null ? '—' : `%${Math.round(p.winRate * 100)}`;
@@ -1046,7 +1094,18 @@ function hideOverlay() {
   $('stage-hint').hidden = state.participants.length > 0;
 }
 
-async function spin(winners) {
+// Kazanan karti kapaninca katilimci listesine donuluyor; havuz yerinde
+// kaldigi icin cekilise kaldigi yerden devam edilebilir.
+$('winner-ok').onclick = hideOverlay;
+
+/**
+ * Carki dondurur. Kazanan yalnizca cark durunca ortaya cikar: bu sirada
+ * gelen liste/kayit guncellemeleri renderWinners() icinde bekletiliyor,
+ * yoksa sag sutun sonucu carktan once gosterirdi.
+ *
+ * @param {() => void} [onDone] animasyon bitince calisacak (kayit satirlari)
+ */
+async function spin(winners, onDone) {
   state.animating = true;
   syncButtons();
 
@@ -1061,31 +1120,28 @@ async function spin(winners) {
 
   showWinnerCard(winners);
   state.animating = false;
+
+  onDone?.();
+  // Cark donerken ertelenen liste cizimi simdi yapilir.
+  if (state.winnersDirty) renderWinners();
   syncButtons();
 }
 
 function showWinnerCard(winners) {
-  $('won-label').textContent = winners.length > 1 ? `${winners.length} KAZANAN` : 'KAZANAN';
-
-  $('winner-list').replaceChildren(
-    ...winners.map((w) => {
-      const div = document.createElement('div');
-      div.className = 'won-nick';
-      const span = document.createElement('span');
-      span.textContent = displayName(w);
-      div.append(span, infoButton(w.gameNick));
-      return div;
-    }),
-  );
-
   const w = winners[0];
-  $('winner-kick').textContent = winners.length > 1 ? '' : `Kick: ${w.username}`;
+  $('won-label').textContent = 'KAZANAN';
+
+  const div = document.createElement('div');
+  div.className = 'won-nick';
+  const span = document.createElement('span');
+  span.textContent = displayName(w);
+  div.append(span, infoButton(w.gameNick));
+  $('winner-list').replaceChildren(div);
+
+  $('winner-kick').textContent = `Kick: ${w.username}`;
 
   const history = $('winner-history');
-  if (winners.length > 1) {
-    history.textContent = '';
-    history.className = '';
-  } else if (w.previousWin) {
+  if (w.previousWin) {
     history.textContent = `son kazanma: ${fmtDate(w.previousWin.at)}`;
     history.className = 'repeat';
   } else {

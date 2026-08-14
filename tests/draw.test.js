@@ -39,21 +39,24 @@ describe('Cekilis', () => {
     assert.equal(await g.draw(), null);
   });
 
-  test('cok kazananli cekiliste kazananlar birbirinden farkli', async () => {
-    const g = makeGiveaway({ settings: { winnerCount: 3 } });
+  test('her cekilis tek kazanan cikarir', async () => {
+    const g = makeGiveaway();
     for (const u of ['ali', 'veli', 'ayse', 'fatma']) g.handleMessage(msg(u, `kutu ${u} Bey`));
 
     await g.draw();
-    const kazananlar = g.snapshot().winners.map((w) => w.username);
-    assert.equal(kazananlar.length, 3);
-    assert.equal(new Set(kazananlar).size, 3);
+    assert.equal(g.snapshot().winners.length, 1);
   });
 
-  test('kazanan sayisi katilimcidan fazlaysa herkes kazanir, hata olmaz', async () => {
-    const g = makeGiveaway({ settings: { winnerCount: 5 } });
-    g.handleMessage(msg('ali', 'kutu Rionide'));
-    await g.draw();
-    assert.equal(g.snapshot().winners.length, 1);
+  test('art arda cekilisler farkli kisiler cikarir', async () => {
+    const g = makeGiveaway();
+    for (const u of ['ali', 'veli', 'ayse']) g.handleMessage(msg(u, `kutu ${u} Bey`));
+
+    const kazananlar = [];
+    for (let i = 0; i < 3; i += 1) kazananlar.push((await g.draw()).username);
+
+    assert.equal(new Set(kazananlar).size, 3);
+    // Dorduncu cekiliste kimse kalmaz.
+    assert.equal(await g.draw(), null);
   });
 
   test('abone carpani havuzda hak sayisi kadar tekrarlanir', async () => {
@@ -226,7 +229,7 @@ describe('Bekleme suresi (cooldown) — oyun nickine gore', () => {
 });
 
 describe('Kazanan onayi (claim)', () => {
-  const AYAR = { winnerCount: 1, claimTimeoutSec: 60 };
+  const AYAR = { claimTimeoutSec: 60 };
 
   test('kazanan chat yazinca onaylanir ve duyuru gider', async () => {
     const g = makeGiveaway({ settings: AYAR, prize: ODUL });
@@ -283,17 +286,8 @@ describe('Kazanan onayi (claim)', () => {
     g.reset(); // acik kalan onay zamanlayicisi testi bekletmesin
   });
 
-  test('cok kazananli cekiliste onay beklenmez', async () => {
-    const g = makeGiveaway({ settings: { winnerCount: 2, claimTimeoutSec: 60 } });
-    g.handleMessage(msg('ali', 'kutu Rionide'));
-    g.handleMessage(msg('veli', 'kutu Kral Ahmet'));
-    await g.draw();
-    assert.equal(g.snapshot().phase, 'collecting');
-    assert.equal(g.snapshot().pendingClaim, null);
-  });
-
   test('onay kapaliyken kazanan aninda kesinlesir', async () => {
-    const g = makeGiveaway({ settings: { winnerCount: 1, claimTimeoutSec: 0 } });
+    const g = makeGiveaway({ settings: { claimTimeoutSec: 0 } });
     g.handleMessage(msg('ali', 'kutu Rionide'));
     const w = await g.draw();
     assert.equal(w.confirmed, true);

@@ -1,4 +1,5 @@
 import { normalizeNick, sameNick } from './nick.js';
+import { localDay } from './export.js';
 
 /**
  * Bir katilimcinin profili: panelde isme tiklayinca acilan ozet.
@@ -21,12 +22,15 @@ export function buildProfile(target = {}, { winnerLog, stats, giveaway, bans } =
     ) ?? null;
 
   const draws = stat?.draws ?? 0;
+  // Olcu birimi GUN: bir gunde yapilan tum cekilisler tek cekilis sayilir,
+  // katilim sayaci da boyle sayiyor. Ayni gun uc kez kazanan "1 kez" kazandi.
+  const winDays = new Set(wins.map((w) => localDay(w.at)));
   // Katilim sayaci kazanan kaydindan sonra eklendi; oran hesabini yalnizca
   // sayacin basladigi tarihten sonraki kazanmalarla yapiyoruz, yoksa eski
   // kazanmalar yuzunden %100'u asan oranlar cikardi.
   const sinceTracking = stat?.firstSeen
-    ? wins.filter((w) => w.at >= stat.firstSeen).length
-    : wins.length;
+    ? new Set(wins.filter((w) => w.at >= stat.firstSeen).map((w) => localDay(w.at))).size
+    : winDays.size;
 
   return {
     // Nick harf gozetmeden eslestigi icin sorgu farkli yazilmis olabilir;
@@ -36,8 +40,12 @@ export function buildProfile(target = {}, { winnerLog, stats, giveaway, bans } =
     // Ayni karakteri birden fazla Kick hesabindan oynamis olabilir.
     kickUsernames: stat?.kickUsernames ?? (kickUsername ? [kickUsername] : []),
 
+    // Katildigi cekilis (gun) sayisi.
     draws,
-    winCount: wins.length,
+    // Kazandigi cekilis (gun) sayisi; ayni gun birden fazla odul tek sayilir.
+    winCount: winDays.size,
+    // Kazanma kaydi sayisi - odul gecmisi bunun kadar satir gosterir.
+    prizeCount: wins.length,
     winRate: draws > 0 ? sinceTracking / draws : null,
     // Oran yalnizca sayacin gordugu turleri kapsiyor; panel bunu belirtsin.
     ratedWins: sinceTracking,

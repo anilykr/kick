@@ -237,13 +237,34 @@ describe('Men edilenler', () => {
 });
 
 describe('Ayar degisimi havuza uygulanir', () => {
-  test('anahtar kelime degisince havuz sifirlanir', () => {
+  test('anahtar kelime degisince havuz KORUNUR', () => {
+    // Yayinci cekilisin ortasinda kelimeyi degistirebilmeli; hazir havuz
+    // bosalirsa o ana kadar yazanlar cekilisten duserdi.
     const g = makeGiveaway();
     g.handleMessage(msg('ali', 'kutu Rionide'));
     g.updateSettings({ keyword: 'katil' });
-    assert.deepEqual(pairs(g), []);
+    assert.deepEqual(pairs(g), ['ali=Rionide']);
+
+    // Yeni kelimeyle gelenler havuza eklenir, eskiler yerinde kalir.
     g.handleMessage(msg('veli', 'katil Kral Ahmet'));
-    assert.deepEqual(pairs(g), ['veli=Kral Ahmet']);
+    assert.deepEqual(pairs(g), ['ali=Rionide', 'veli=Kral Ahmet']);
+  });
+
+  test('kelime degisiminden sonra eski kelime artik gecmez', () => {
+    const g = makeGiveaway();
+    g.updateSettings({ keyword: 'katil' });
+    g.handleMessage(msg('ali', 'kutu Rionide'));
+    assert.deepEqual(pairs(g), []);
+  });
+
+  test('havuzu bosaltmanin tek yolu sifirla', () => {
+    const g = makeGiveaway();
+    g.handleMessage(msg('ali', 'kutu Rionide'));
+    g.updateSettings({ keyword: 'katil', subOnly: false, cooldownDays: 5 });
+    assert.equal(g.snapshot().participants.length, 1);
+
+    g.reset();
+    assert.deepEqual(pairs(g), []);
   });
 
   test('sadece abone acilinca abone olmayanlar dusurulur ve nickleri serbest kalir', () => {

@@ -28,17 +28,34 @@ describe('Katilim sayaci', () => {
     await stats.load();
   });
 
-  test('her cekilis havuzdaki herkesin sayacini artirir', async () => {
+  test('AYNI GUNKU tum cekilisler tek katilim sayilir', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-13T14:00:00') });
+    // Bir yayinda arka arkaya uc cekilis.
+    await stats.recordDraw([katilimci('ali', 'Kral Ahmet'), katilimci('veli', 'Rionide')]);
     await stats.recordDraw([katilimci('ali', 'Kral Ahmet'), katilimci('veli', 'Rionide')]);
     await stats.recordDraw([katilimci('ali', 'Kral Ahmet')]);
 
-    assert.equal(stats.get({ gameNick: 'Kral Ahmet' }).draws, 2);
+    assert.equal(stats.get({ gameNick: 'Kral Ahmet' }).draws, 1);
     assert.equal(stats.get({ gameNick: 'Rionide' }).draws, 1);
   });
 
-  test('harf farki ayni kisi sayilir', async () => {
+  test('ertesi gunku cekilis ayri katilim sayilir', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-13T14:00:00') });
+    await stats.recordDraw([katilimci('ali', 'Kral Ahmet')]);
+
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    await stats.recordDraw([katilimci('ali', 'Kral Ahmet')]);
+    await stats.recordDraw([katilimci('ali', 'Kral Ahmet')]);
+
+    assert.equal(stats.get({ gameNick: 'Kral Ahmet' }).draws, 2);
+  });
+
+  test('harf farki ayni kisi sayilir', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-13T14:00:00') });
     await stats.recordDraw([katilimci('ali', 'Rionide')]);
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
     await stats.recordDraw([katilimci('ali', 'rionide')]);
+
     assert.equal(stats.get({ gameNick: 'RIONIDE' }).draws, 2);
   });
 
@@ -132,16 +149,29 @@ describe('Profil birlestirme', () => {
     assert.deepEqual(p.prizes, []);
   });
 
-  test('kazanma sayisi ve gecmisi oyun nickine gore gelir', async () => {
+  test('kazanma gecmisi oyun nickine gore gelir', async () => {
     await winnerLog.record({ gameNick: 'Kral Ahmet', kickUsername: 'ali', prize: TOPAZ });
     await winnerLog.record({ gameNick: 'Kral Veli', kickUsername: 'veli', prize: SANDIK });
     await winnerLog.record({ gameNick: 'Kral Ahmet', kickUsername: 'ali', prize: SANDIK });
 
     const p = profil({ gameNick: 'Kral Ahmet', kickUsername: 'ali' });
-    assert.equal(p.winCount, 2);
+    // Ayni gun iki odul: iki kayit ama TEK cekilis.
+    assert.equal(p.prizeCount, 2);
+    assert.equal(p.winCount, 1);
     // En yeni ustte.
     assert.equal(p.wins[0].prize.name, 'Sandık');
     assert.equal(p.daysSinceLastWin, 0);
+  });
+
+  test('farkli gunlerde kazanmak ayri cekilis sayilir', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-13T14:00:00') });
+    await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: TOPAZ });
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: TOPAZ });
+
+    const p = profil({ gameNick: 'Rionide' });
+    assert.equal(p.winCount, 2);
+    assert.equal(p.prizeCount, 2);
   });
 
   test('harf farkiyla sorulsa da ayni profil gelir', async () => {
@@ -181,11 +211,14 @@ describe('Profil birlestirme', () => {
     assert.deepEqual(p.prizes, []);
   });
 
-  test('kazanma orani yalnizca sayacin gordugu cekilisleri kapsar', async () => {
+  test('kazanma orani yalnizca sayacin gordugu cekilisleri kapsar', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-10T14:00:00') });
     // Sayac acilmadan once kazanmis (eski kayit).
     await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: TOPAZ });
-    await new Promise((r) => setTimeout(r, 5));
+
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
     await stats.recordDraw([katilimci('ali', 'Rionide')]);
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
     await stats.recordDraw([katilimci('ali', 'Rionide')]);
 
     const p = profil({ gameNick: 'Rionide' });
@@ -196,13 +229,28 @@ describe('Profil birlestirme', () => {
     assert.equal(p.winRate, 0);
   });
 
-  test('sayac acildiktan sonraki kazanmalar orana girer', async () => {
-    await stats.recordDraw([katilimci('ali', 'Rionide')]);
+  test('sayac acildiktan sonraki kazanmalar orana girer', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-10T14:00:00') });
     await stats.recordDraw([katilimci('ali', 'Rionide')]);
     await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: TOPAZ });
 
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    await stats.recordDraw([katilimci('ali', 'Rionide')]);
+
+    // Iki gun katildi, birinde kazandi.
     const p = profil({ gameNick: 'Rionide' });
+    assert.equal(p.draws, 2);
     assert.equal(p.winRate, 0.5);
+  });
+
+  test('ayni gun iki kez kazanmak orani sismez', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-08-10T14:00:00') });
+    await stats.recordDraw([katilimci('ali', 'Rionide')]);
+    await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: TOPAZ });
+    await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: SANDIK });
+
+    // Bir gun katildi, o gun kazandi: %100, %200 degil.
+    assert.equal(profil({ gameNick: 'Rionide' }).winRate, 1);
   });
 
   test('men durumu profilde gorunur', async () => {
@@ -254,7 +302,9 @@ describe('Profil birlestirme', () => {
       await winnerLog.record({ gameNick: 'Rionide', kickUsername: 'ali', prize: SANDIK });
     }
     const p = profil({ gameNick: 'Rionide' });
-    assert.equal(p.winCount, 105);
+    // Hepsi ayni gun: tek cekilis ama 105 odul kaydi.
+    assert.equal(p.winCount, 1);
+    assert.equal(p.prizeCount, 105);
     assert.equal(p.wins.length, 100);
   });
 });

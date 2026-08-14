@@ -85,6 +85,25 @@ export class WinnerLog {
     return entry;
   }
 
+  /**
+   * Bir kazanma kaydini siler (yayinci odulu iptal etti).
+   *
+   * Kayitlarin kimligi yok; zaman damgasi tek kazananli cekiliste benzersiz.
+   * Yine de nickle birlikte esliyoruz ki yanlis kayit silinmesin.
+   *
+   * @returns {object|null} silinen kayit
+   */
+  async remove({ at, gameNick }) {
+    const i = this.#entries.findIndex(
+      (e) => e.at === at && (!gameNick || sameNick(e.gameNick, gameNick)),
+    );
+    if (i === -1) return null;
+
+    const [silinen] = this.#entries.splice(i, 1);
+    await this.#persist();
+    return silinen;
+  }
+
   /** En yeniden eskiye dogru son N kayit. */
   recent(limit = 50) {
     return this.#entries.slice(-limit).reverse();

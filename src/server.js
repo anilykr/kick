@@ -66,7 +66,7 @@ export function createServer({
       }
       if (url.pathname.startsWith('/api/')) {
         return await handleApi(req, res, url, {
-          giveaway, proxy, context, onManualChannel, prizes, bans, broadcast,
+          giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, broadcast,
         });
       }
       return await serveStatic(url.pathname, res);
@@ -90,6 +90,14 @@ function publishBans(bans, context, broadcast) {
   const stateNow = { banned: bans.list() };
   Object.assign(context, stateNow);
   broadcast?.({ type: 'banned', ...stateNow });
+  return stateNow;
+}
+
+/** Gunun kazananlarini context'e yazip acik tum panellere duyurur. */
+function publishWinners(winnerLog, context, broadcast) {
+  const stateNow = { todayWinners: winnerLog?.onDay() ?? [] };
+  Object.assign(context, stateNow);
+  broadcast?.({ type: 'winners-updated', ...stateNow });
   return stateNow;
 }
 
@@ -146,7 +154,7 @@ function handleSse(req, res, { clients, giveaway, proxy, context }) {
 }
 
 async function handleApi(req, res, url, {
-  giveaway, proxy, context, onManualChannel, prizes, bans, broadcast,
+  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, broadcast,
 }) {
   const json = (data, code = 200) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -223,6 +231,19 @@ async function handleApi(req, res, url, {
       return json({ ok: true, ...publishBans(bans, context, broadcast) });
     case '/api/reinclude':
       return json({ ok: giveaway.reinclude(body.username) });
+
+    /**
+     * Odul iptali: kazanma kaydi silinir ve kisi cekilise geri alinir.
+     * Kayittan dusurdugumuz icin bekleme suresi ve profil istatistikleri de
+     * bu kazanmayi artik saymaz.
+     */
+    case '/api/cancel-win': {
+      const silinen = await winnerLog?.remove({ at: body.at, gameNick: body.gameNick });
+      if (!silinen) return json({ ok: false, error: 'kayit bulunamadi' }, 404);
+
+      giveaway.reinclude(silinen.kickUsername);
+      return json({ ok: true, ...publishWinners(winnerLog, context, broadcast) });
+    }
     default:
       return json({ error: 'bilinmeyen uc' }, 404);
   }
@@ -242,7 +263,6 @@ function normalizeSettings(body = {}) {
     subMultiplier: Math.max(1, int(body.subMultiplier, 1)),
     minFollowDays: int(body.minFollowDays, 0),
     cooldownDays: int(body.cooldownDays, 0),
-    winnerCount: Math.max(1, int(body.winnerCount, 1)),
     claimTimeoutSec: int(body.claimTimeoutSec, 60),
   };
 }

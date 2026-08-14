@@ -14,8 +14,7 @@ export const DEFAULT_SETTINGS = {
   subMultiplier: 1,       // abonenin havuzdaki hak sayisi
   minFollowDays: 0,       // 0 -> takip suresi kontrol edilmez
   cooldownDays: 0,        // 0 -> onceki kazananlar da katilabilir
-  winnerCount: 1,         // her cekiliste kac kazanan
-  claimTimeoutSec: 0,     // 0 -> onay beklenmez (yalnizca tek kazananda gecerli)
+  claimTimeoutSec: 0,     // 0 -> onay beklenmez
 };
 
 /**
@@ -135,22 +134,17 @@ export class Giveaway extends EventEmitter {
   }
 
   /**
-   * Ayarlari canli gunceller. Anahtar kelime degistiyse havuz sifirlanir -
-   * artik farkli bir cekilis yurutuluyor demektir. Diger ayarlar mevcut
-   * katilimcilara yeniden uygulanir.
+   * Ayarlari canli gunceller. HICBIR ayar degisikligi havuzu bosaltmaz -
+   * anahtar kelime degisse bile. Yayinci cekilisin ortasinda "sadece abone"
+   * ya da baska bir kural devreye sokabilsin diye: mevcut havuz yerinde
+   * kalir, yeni kurala uymayanlar elenir, sistem devam eder.
+   *
+   * Havuzu bosaltmanin tek yolu Sifirla dugmesi (reset).
    */
   updateSettings(patch = {}) {
-    const before = this.settings;
-    this.settings = { ...before, ...patch };
-
-    if ((patch.keyword ?? before.keyword).toLowerCase() !== before.keyword.toLowerCase()) {
-      this.#clearPool();
-      this.#push({ type: 'settings', settings: this.settings, poolCleared: true });
-      return;
-    }
-
+    this.settings = { ...this.settings, ...patch };
     this.#refilter();
-    this.#push({ type: 'settings', settings: this.settings, poolCleared: false });
+    this.#push({ type: 'settings', settings: this.settings });
   }
 
   /** Havuzu bosaltir; dinleme devam eder. */
@@ -298,14 +292,16 @@ export class Giveaway extends EventEmitter {
   }
 
   /**
-   * Kazanan(lar)i ceker.
+   * Tek kazanan ceker.
+   *
+   * Cekilis basina bir kisi: coklu kazanan hem onay akisini kilitliyordu hem
+   * de sahnede kimin kazandigi belirsizlesiyordu. Birden fazla kisiye odul
+   * verilecekse cekilis art arda tekrarlanir - kazananlar ayni turda
+   * tekrar cikmaz.
    *
    * Takip suresi kontrolu bilerek burada, cekilisten SONRA yapiliyor: her
    * katilimci icin ayri istek atmak yuzlerce kisilik bir chat'te rate-limit
    * yer. Aday elenirse havuzdan cikarip yeniden cekiyoruz.
-   *
-   * Kazanan onayi yalnizca tek kazananli cekiliste isliyor; coklu cekiliste
-   * sirayla onay beklemek akisi kilitlerdi.
    */
   async draw() {
     if (this.phase === 'drawing' || this.pendingClaim) return null;
@@ -324,39 +320,34 @@ export class Giveaway extends EventEmitter {
     // Bu havuzda daha once kazananlar tekrar cikmasin.
     const excluded = new Set(this.#wonThisRound);
     const rejected = [];
-    const count = Math.max(1, this.settings.winnerCount);
-    const useClaim = count === 1 && this.settings.claimTimeoutSec > 0;
+    const useClaim = this.settings.claimTimeoutSec > 0;
 
-    for (let i = 0; i < count; i += 1) {
-      const picked = await this.#pickOne(excluded, rejected);
-      if (!picked) break;
-      excluded.add(picked.username.toLowerCase());
-      this.#wonThisRound.add(picked.username.toLowerCase());
-      this.winners.push(picked);
-      this.#push({ type: 'won-round-changed', wonThisRound: [...this.#wonThisRound] });
-    }
-
-    if (this.winners.length === 0) {
+    const picked = await this.#pickOne(excluded, rejected);
+    if (!picked) {
       this.phase = 'collecting';
       this.#push({ type: 'draw-failed', reason: 'uygun katilimci kalmadi', rejected });
       return null;
     }
 
+    this.#wonThisRound.add(picked.username.toLowerCase());
+    this.winners = [picked];
+    this.#push({ type: 'won-round-changed', wonThisRound: [...this.#wonThisRound] });
+
     this.#push({
       type: 'winner',
       winners: this.winners,
-      winner: this.winners[0],
+      winner: picked,
       rejected,
       claim: useClaim,
     });
 
     if (useClaim) {
-      this.#beginClaim(this.winners[0], this.settings.claimTimeoutSec);
+      this.#beginClaim(picked, this.settings.claimTimeoutSec);
     } else {
       this.phase = 'collecting';
-      for (const w of this.winners) this.#finalizeWinner(w);
+      this.#finalizeWinner(picked);
     }
-    return this.winners[0];
+    return picked;
   }
 
   /** Havuzdan sartlari saglayan tek bir aday secer. */
@@ -510,8 +501,7 @@ export class Giveaway extends EventEmitter {
       .replaceAll('{nick}', winner.gameNick || winner.username)
       .replaceAll('{prize}', winner.prize?.name ?? 'Cekilis')
       // Tek adette "x1" yazmak gereksiz gurultu.
-      .replaceAll('{count}', count > 1 ? `${count} adet ` : '')
-      .replaceAll('{n}', String(this.winners.length));
+      .replaceAll('{count}', count > 1 ? `${count} adet ` : '');
   }
 
   /** UI'in ekrani sifirdan cizebilmesi icin tam durum. */

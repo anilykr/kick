@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { normalizeNick, nickKey } from './nick.js';
 import { writeJsonAtomic } from './json-file.js';
+import { localDay } from './export.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek katilim gecmisi yanlislikla silinmemeli.
@@ -17,9 +18,9 @@ const FILE = path.join(
  * Kazananlar winners.json'da; burada "kac kez katildi" tutuluyor ki panelde
  * profil acildiginda kazanma orani gorulebilsin.
  *
- * Her mesaj degil, her CEKILIS kaydediliyor: cekilis anindaki havuzun tamami
- * bir tur sayilir. Boylece bir kisi ayni turda kac mesaj yazarsa yazsin bir
- * kez sayilir ve dosya chat trafigiyle degil cekilis sayisiyla buyur.
+ * Olcu birimi GUN: bir yayinda arka arkaya on cekilis yapilsa da o gun bir
+ * katilim sayilir. Yayinci "kac cekilise girdi" derken yayin sayisini
+ * kastediyor; yoksa cok cekilis yapilan bir gun orani bozardi.
  *
  * Kimlik oyun nicki (harf gozetmeyen anahtar). Nick yazmayanlar Kick adiyla
  * "@kullanici" seklinde tutulur.
@@ -52,6 +53,7 @@ export class ParticipationStats {
   async recordDraw(participants = []) {
     if (participants.length === 0) return;
     const at = new Date().toISOString();
+    const bugun = localDay(at);
 
     for (const p of participants) {
       const key = ParticipationStats.keyOf({ gameNick: p.gameNick, kickUsername: p.username });
@@ -61,6 +63,7 @@ export class ParticipationStats {
         gameNick: normalizeNick(p.gameNick),
         kickUsernames: [],
         draws: 0,
+        lastDrawDay: null,
         firstSeen: at,
         lastSeen: at,
       };
@@ -74,7 +77,11 @@ export class ParticipationStats {
           ...entry.kickUsernames.filter((u) => u.toLowerCase() !== p.username.toLowerCase()),
         ].slice(0, 10);
       }
-      entry.draws += 1;
+      // Gunun ilk cekilisi sayilir; ayni gunun sonraki cekilisleri artirmaz.
+      if (entry.lastDrawDay !== bugun) {
+        entry.draws += 1;
+        entry.lastDrawDay = bugun;
+      }
       entry.lastSeen = at;
       this.#entries.set(key, entry);
     }

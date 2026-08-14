@@ -65,14 +65,9 @@
         🎁 Ödül eklenmedi — eklemek için tıkla
       </button>
 
-      <div class="field-row">
-        <label class="field">Anahtar Kelime
-          <input type="text" id="keyword" value="kutu" placeholder="boş = herkes">
-        </label>
-        <label class="field narrow">Kazanan Sayısı
-          <input type="number" id="winnerCount" min="1" max="50" value="1">
-        </label>
-      </div>
+      <label class="field">Anahtar Kelime
+        <input type="text" id="keyword" value="kutu" placeholder="boş = herkes">
+      </label>
       <p class="hint">Katılım biçimi: <code>kelime OyunNicki</code> — örn. <code>kutu Rionide</code></p>
 
       <label class="slider">Abonelik Süresi: <b id="minSubMonths-out">0</b> Ay
@@ -112,7 +107,10 @@
       </label>
 
       <p id="live-hint" class="hint center accent">—</p>
-      <p class="hint center">Ayarlar anında uygulanır. Kelimeyi değiştirmek yeni çekiliş başlatır.</p>
+      <p class="hint center">
+        Ayarlar anında uygulanır ve havuzu boşaltmaz — yeni kurala uymayanlar
+        listeden düşer. Havuzu boşaltmak için <strong>Sıfırla</strong>.
+      </p>
 
       <button id="btn-theme" class="btn ghost">🎨 Tema</button>
     </section>
@@ -149,6 +147,8 @@
                 <a id="won-prize-name" href="#" target="_blank" rel="noopener">—</a>
               </div>
             </div>
+
+            <button id="winner-ok" class="btn ghost">Tamam</button>
           </div>
         </div>
 
@@ -245,8 +245,8 @@
     <p id="profile-kick" class="hint"></p>
 
     <div class="stat-grid">
-      <div class="stat"><b id="stat-draws">0</b><span>katıldığı çekiliş</span></div>
-      <div class="stat"><b id="stat-wins">0</b><span>kazandığı çekiliş</span></div>
+      <div class="stat"><b id="stat-draws">0</b><span>katıldığı çekiliş günü</span></div>
+      <div class="stat"><b id="stat-wins">0</b><span>kazandığı çekiliş günü</span></div>
       <div class="stat"><b id="stat-rate">—</b><span>kazanma oranı</span></div>
       <div class="stat"><b id="stat-last">—</b><span>son kazanmasından beri</span></div>
     </div>

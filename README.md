@@ -27,14 +27,17 @@ doğrudan chat'e bağlanır.
 ## Özellikler
 
 - **Başlat butonu yok** — bot chat'i sürekli dinler, anahtar kelimeyi yazan
-  havuza girer. Sen sadece "Çek" dersin. Ayarlar anında uygulanır; kelimeyi
-  değiştirmek yeni çekiliş başlatır.
+  havuza girer. Sen sadece "Çek" dersin. **Ayarlar anında uygulanır ve havuzu
+  boşaltmaz** — anahtar kelime dahil (aşağıda)
 - **Ödüller** — ayrı pencereden eşya bağlantısı + adet gir, ad ve görsel
   otomatik çekilir; kazanan ekranında ne kazandığı yazar (aşağıda)
 - **Men etme** — katılımcı satırındaki `⊘` ile kişiyi çekilişten çıkarır;
   kalıcıdır ve hem Kick adını hem oyun nickini engeller
 - **Yeniden dahil etme** — kazanan satırındaki `↩` ile o kişiyi tekrar
-  çekilişe sokar
+  çekilişe sokar (ödülü kayıtta kalır)
+- **Ödül iptali** — kazanan satırındaki `✕` kazanma kaydını siler ve kişiyi
+  çekilişe geri alır; iptal edilen kazanma bekleme süresini ve profil
+  istatistiklerini de artık etkilemez
 - **Slot makinesi** — isimler kayar, yavaşlar, kazanan ortadaki işaretçide durur
 - **TXT dışa aktarım** — günün kazananları ödüle göre gruplanmış olarak (aşağıda)
 - **Kelime + oyun nicki ile katılım** — `kutu Rionide` (aşağıda)
@@ -46,7 +49,8 @@ doğrudan chat'e bağlanır.
 - Sadece aboneler + minimum abonelik ayı
 - Abone hak çarpanı (aboneler havuzda N kez yer alır)
 - Minimum takip süresi (gün) — varsayılan kapalı, açıksa panel gerekir
-- Çoklu kazanan, aynı kişi iki kez çıkmaz
+- **Çekiliş başına tek kazanan** — birden fazla ödül dağıtılacaksa çekiliş
+  art arda tekrarlanır, aynı turda kazanan yeniden çıkmaz
 - Kazanan onayı (varsayılan **kapalı**): açılırsa kazanan süre içinde chat'e
   yazmazsa yeniden çekilir
 - Çark animasyonu (≤24 katılımcı) veya isim kaydırma (kalabalık listelerde)
@@ -189,6 +193,16 @@ güne ait TXT indirme bağlantısı.
 > Bot gece yarısını geçerse panel kendiliğinden yeni güne döner, yenilemene
 > gerek yok.
 
+## Ayarlar havuzu boşaltmaz
+
+Hiçbir ayar değişikliği katılımcı listesini silmez — **anahtar kelime dahil**.
+Çekilişin ortasında "sadece aboneler" moduna geçebilir, çarpanı değiştirebilir
+ya da kelimeyi düzeltebilirsin: mevcut havuz yerinde kalır, yeni kurala
+uymayanlar listeden düşer, sistem kaldığı yerden devam eder.
+
+Kelimeyi değiştirdiğinde eski havuz durur; **yeni kelimeyle** yazanlar da
+üzerine eklenir. Havuzu boşaltmanın tek yolu **Sıfırla** düğmesidir.
+
 ## Tekrar kazanma
 
 İki ayrı fren var:
@@ -221,13 +235,17 @@ tıklayınca** o kişinin profili açılır:
   tarihiyle birlikte kazanma geçmişi
 - Şu an havuzda mı, bu turda kazandı mı, menli mi, abone mi
 
-Katılım sayısı `stats.json` dosyasında tutulur ve **her çekilişte** işlenir:
-çekiliş anında havuzda olan herkes bir tur saymış olur (mesaj başına değil —
-aynı turda kaç kez yazarsa yazsın bir kez sayılır).
+**Ölçü birimi gündür:** bir yayında arka arkaya on çekiliş yapılsa da o gün
+**bir** katılım sayılır; aynı gün iki kez kazanan da **bir** kez kazanmış
+sayılır. Böylece çok çekiliş yapılan bir gün oranı bozmaz. Ödül geçmişi ise
+tüm kayıtları tek tek gösterir (`prizeCount`).
+
+Katılım `stats.json` dosyasında tutulur ve her çekilişte işlenir: çekiliş
+anında havuzda olan herkes o günü katılmış sayılır.
 
 > Kazanma oranı yalnızca sayacın gördüğü çekilişleri kapsar. Katılım sayacı
 > kazanan kaydından sonra eklendiği için daha eski kazanmalar orana girmez;
-> "kazandığı çekiliş" sayısı ise tüm geçmişi gösterir.
+> "kazandığı çekiliş günü" sayısı ise tüm geçmişi gösterir.
 
 ## Kazananları dışa aktarma
 

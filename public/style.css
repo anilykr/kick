@@ -510,6 +510,10 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 
 .box {
   position: relative;
+  /* Kolonun kalan yuksekligini kapliyor; icindeki liste de onu dolduruyor
+     (asagidaki .box > .list), yoksa alt tarafta bos alan kalirdi. */
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 420px;
   padding: 8px;
@@ -519,7 +523,9 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   overflow: hidden;
 }
 
-.list { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow-y: auto; }
+.list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+/* Kutu icindeki liste kutunun tamamini doldurur, sabit yukseklikte degil. */
+.box > .list { flex: 1; min-height: 0; }
 .list li {
   display: flex;
   align-items: center;
@@ -673,6 +679,8 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .log-cols .list { max-height: 190px; }
 
 #winner-card { text-align: center; }
+/* Kazanan kartini kapatip katilimci listesine donmek icin. */
+#winner-ok { margin-top: 18px; padding: 9px 26px; }
 .won-label {
   font-size: 11px;
   font-weight: 700;
