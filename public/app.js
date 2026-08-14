@@ -14,6 +14,9 @@ const state = {
   animating: false,
   // Onay bekleyen kazanan; kayda gecmedigi icin listede ayri gosteriliyor.
   claimWinner: null,
+  // Sag sutunun gosterdigi gun ve (gecmis gun secilmisse) o gunun kayitlari.
+  viewDay: new Date().toLocaleDateString('sv-SE'),
+  dayWinners: [],
   profileUrl: 'https://dwar.gen.tr/user_info.php?nick={nick}',
 };
 
@@ -130,19 +133,44 @@ function syncExportLink() {
 
 $('export-day').value = todayLocal();
 $('export-day').max = todayLocal();
-$('export-day').addEventListener('change', syncExportLink);
+$('export-day').addEventListener('change', () => {
+  syncExportLink();
+  gunuGoster($('export-day').value || todayLocal());
+});
 syncExportLink();
+
+/**
+ * Sag sutun secilen gunu gosterir. Bugun secilirken canli liste (SSE ile
+ * anlik guncellenen todayWinners) kullaniliyor; gecmis bir gun secilince
+ * o gunun kayitlari sunucudan cekiliyor.
+ */
+async function gunuGoster(day) {
+  state.viewDay = day;
+
+  if (day === todayLocal()) {
+    state.dayWinners = [];
+  } else {
+    const { days } = await fetch('/api/history').then((r) => r.json());
+    state.dayWinners = days.find((d) => d.day === day)?.entries ?? [];
+  }
+  renderWinners();
+}
 
 // Yayin gece yarisini gecerse panel yeni gune kendiliginden gecsin.
 let currentDay = todayLocal();
 setInterval(() => {
   const now = todayLocal();
   if (now === currentDay) return;
+
+  // Gecmis bir gune bakiyorsa ekrani altindan cekmiyoruz.
+  const bugunuIzliyordu = state.viewDay === currentDay;
   currentDay = now;
-  $('export-day').value = now;
   $('export-day').max = now;
+  if (!bugunuIzliyordu) return;
+
+  $('export-day').value = now;
   syncExportLink();
-  renderWinners();
+  gunuGoster(now);
   log('yeni gün başladı — kazananlar listesi sıfırlandı');
 }, 30_000);
 
@@ -559,6 +587,15 @@ function renderWinners() {
   }
   state.winnersDirty = false;
 
+  // Sag sutun bugunu mu yoksa secilen gecmis gunu mu gosteriyor?
+  const bugun = state.viewDay === todayLocal();
+  $('winners-title').textContent = bugun ? 'Bugünün Kazananları' : 'Geçmiş Kazananlar';
+  $('winners-empty').textContent = bugun
+    ? 'Henüz kazanan yok.'
+    : `${new Date(`${state.viewDay}T12:00:00`).toLocaleDateString('tr-TR', {
+        day: '2-digit', month: 'long', year: 'numeric',
+      })} — bu tarihte kazanan yok.`;
+
   const won = new Set(state.wonThisRound);
 
   // Bu turda kazananlar icin "yeniden dahil et" butonu.
@@ -585,12 +622,20 @@ function renderWinners() {
         }
         const res = await post('/api/cancel-win', { at: entry.at, gameNick: entry.gameNick });
         log(res.ok ? `${ad} ödülü iptal edildi, çekilişe geri alındı` : 'iptal edilemedi', !res.ok);
+        // Gecmis gun goruntusu sunucu yayinindan beslenmiyor; tazeliyoruz.
+        if (res.ok && !bugun) gunuGoster(state.viewDay);
       },
     });
 
+  // Bugun canli listeden, gecmis gunler sunucudan cekilen kayittan.
+  const kayitlar = bugun
+    ? state.todayWinners.filter((e) => localDayOf(e.at) === todayLocal())
+    : state.dayWinners;
+
   const rows = [
     // Onay bekleyen kazanan henuz kayda gecmedi; ayri satir olarak duruyor.
-    ...(state.claimWinner
+    // Yalnizca bugunun listesinde anlami var.
+    ...(bugun && state.claimWinner
       ? [row({
           gameNick: state.claimWinner.gameNick,
           kickUsername: state.claimWinner.username,
@@ -600,14 +645,14 @@ function renderWinners() {
           actions: reinclude(state.claimWinner.username),
         })]
       : []),
-    // Bot gece yarisini gecerse liste kendiliginden yeni gune donsun.
-    ...state.todayWinners.filter((e) => localDayOf(e.at) === todayLocal()).map((e) =>
+    ...kayitlar.map((e) =>
       row({
         gameNick: e.gameNick, kickUsername: e.kickUsername,
-        // Liste zaten bugune ait; tam tarih yerine saat yeterli ve isimlere
+        // Liste tek bir gune ait; tam tarih yerine saat yeterli ve isimlere
         // yer birakiyor (tarihle birlikte nickler asiri kisaliyordu).
         when: fmtTime(e.at), prize: e.prize,
-        actions: [...reinclude(e.kickUsername), cancel(e)],
+        // "Tekrar cekilise sok" yalnizca bugunku turda anlamli.
+        actions: [...(bugun ? reinclude(e.kickUsername) : []), cancel(e)],
       }),
     ),
   ];

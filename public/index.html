@@ -165,13 +165,13 @@
 
     <!-- ---------------- Kazananlar ---------------- -->
     <section class="col">
-      <h2>Bugünün Kazananları <span id="wcount">(0)</span></h2>
+      <h2><span id="winners-title">Bugünün Kazananları</span> <span id="wcount">(0)</span></h2>
       <div class="box">
         <ul id="winners" class="list winners"></ul>
         <p id="winners-empty" class="empty">Henüz kazanan yok.</p>
       </div>
       <div class="export-row">
-        <input type="date" id="export-day" title="Hangi günün kazananları">
+        <input type="date" id="export-day" title="Gün seç: liste ve indirme o güne döner">
         <a id="export-link" class="btn green small" href="/api/export.txt" download>⬇ TXT indir</a>
       </div>
       <p class="hint center">

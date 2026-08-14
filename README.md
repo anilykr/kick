@@ -186,12 +186,18 @@ Sağ sütun (**Bugünün Kazananları**) yalnızca o günün kazananlarını gö
 her çekiliş günü sıfırdan başlar. Hiçbir şey silinmez; tüm kayıtlar
 `winners.json` dosyasında durur.
 
-Üstteki **📜 Geçmiş** butonu tüm geçmişi günlere ayrılmış olarak açar: her
-gün için kazanan sayısı, saatiyle birlikte kazananlar, ödül görselleri ve o
-güne ait TXT indirme bağlantısı.
+Sütunun altındaki **tarih kutusundan geçmiş bir gün seçilirse** sütun o güne
+döner: başlık **Geçmiş Kazananlar** olur ve o tarihin kazananları listelenir
+(TXT indirme bağlantısı da o güne bakar). Bugüne dönmek için tarihi bugüne
+al. Geçmiş görünümde `↩` yoktur — "tekrar çekilişe sok" yalnızca o anki tur
+için anlamlıdır; `✕` (ödül iptali) çalışmaya devam eder.
+
+Üstteki **📜 Geçmiş** butonu ise tüm geçmişi tek pencerede günlere ayrılmış
+olarak açar: her gün için kazanan sayısı, saatiyle birlikte kazananlar, ödül
+görselleri ve o güne ait TXT indirme bağlantısı.
 
 > Bot gece yarısını geçerse panel kendiliğinden yeni güne döner, yenilemene
-> gerek yok.
+> gerek yok. Geçmiş bir güne bakıyorsan ekran altından çekilmez.
 
 ## Ayarlar havuzu boşaltmaz
 
