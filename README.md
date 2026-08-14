@@ -230,7 +230,8 @@ tıklayınca** o kişinin profili açılır:
 - Oyun nicki ve o karakteri oynadığı Kick hesapları — nick değiştirse de
   aynı karakter olarak tanınır
 - Katıldığı çekiliş sayısı, kazandığı çekiliş sayısı, kazanma oranı
-- Son kazanmasından bu yana kaç gün geçtiği
+- Ne kadardır kazanamadığı — aynı gün kazandıysa saat ("3 saattir"), gün
+  geçtiyse gün ("5 gündür")
 - Kazandığı ödüllerin toplamı (aynı ödülden kaç kez, toplam kaç adet) ve
   tarihiyle birlikte kazanma geçmişi
 - Şu an havuzda mı, bu turda kazandı mı, menli mi, abone mi
@@ -337,9 +338,8 @@ Yetki yoksa çekiliş yine çalışır, sadece duyuru gönderilmez.
 
 ## Temalar
 
-Ayarlar sütunundaki **🎨 Tema** düğmesi tema penceresini açar. Seçim anında
-uygulanır ve tarayıcıda (`localStorage`) saklanır; panel her açılışta aynı
-temayla gelir.
+Ayarlar sütunundaki **🎨 Tema** alanından seçilir. Seçim anında uygulanır ve
+tarayıcıda (`localStorage`) saklanır; panel her açılışta aynı temayla gelir.
 
 | Tema | Görünüm |
 |---|---|

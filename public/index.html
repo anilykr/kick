@@ -111,12 +111,15 @@
         </label>
       </div>
 
+      <label class="field" title="Panelin görünümü; seçim tarayıcında saklanır">
+        🎨 Tema
+        <select id="tema"></select>
+      </label>
+
       <p id="live-hint" class="hint center accent">—</p>
       <p class="hint center" title="Ayarlar anında uygulanır ve havuzu boşaltmaz; yeni kurala uymayanlar listeden düşer. Havuzu boşaltmanın tek yolu Sıfırla düğmesidir.">
         Ayarlar anında uygulanır, havuzu boşaltmaz.
       </p>
-
-      <button id="btn-theme" class="btn ghost">🎨 Tema</button>
     </section>
 
     <!-- ---------------- Katılımcılar ---------------- -->
@@ -156,7 +159,7 @@
           </div>
         </div>
 
-        <p id="stage-hint" class="empty">Chat dinleniyor — kelimeyi yazanlar burada birikecek.</p>
+        <p id="stage-hint" class="empty">İlk katılımcı bekleniyor</p>
       </div>
 
       <div id="claim" hidden>
@@ -219,18 +222,6 @@
   </div>
 </div>
 
-<!-- ---------------- Temalar penceresi ---------------- -->
-<div id="theme-modal" class="modal" hidden>
-  <div class="modal-card">
-    <div class="modal-head">
-      <h2>Temalar</h2>
-      <button id="theme-close" class="icon-btn" aria-label="Kapat">✕</button>
-    </div>
-    <p class="hint">Seçim tarayıcında saklanır; panel her açılışta aynı temayla gelir.</p>
-    <ul id="theme-list" class="theme-list"></ul>
-  </div>
-</div>
-
 <!-- ---------------- Katılımcı profili ---------------- -->
 <div id="profile-modal" class="modal" hidden>
   <div class="modal-card">
@@ -252,7 +243,7 @@
       <div class="stat"><b id="stat-draws">0</b><span>katıldığı çekiliş günü</span></div>
       <div class="stat"><b id="stat-wins">0</b><span>kazandığı çekiliş günü</span></div>
       <div class="stat"><b id="stat-rate">—</b><span>kazanma oranı</span></div>
-      <div class="stat"><b id="stat-last">—</b><span>son kazanmasından beri</span></div>
+      <div class="stat"><b id="stat-last">—</b><span>kazanamıyor</span></div>
     </div>
 
     <h3 class="profile-h">Kazandığı ödüller</h3>

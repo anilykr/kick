@@ -486,19 +486,9 @@ function row({ gameNick, kickUsername, when, cls, prize, actions = [] }) {
 
   if (prize?.image) li.append(prizeThumb(prize, 'mini'));
 
-  // Odul listesindeki gibi: tiklanabilir alan metin kadar, satirin bos yeri
-  // degil. Bos alani tasiyici kapliyor.
-  const nickCell = document.createElement('span');
-  nickCell.className = 'nick-cell';
-
-  const nick = document.createElement('span');
-  nick.className = 'nick link';
-  nick.textContent = gameNick || kickUsername;
-  nick.title = `${gameNick || kickUsername} — profili aç`;
-  nick.onclick = () => openProfile({ gameNick, kickUsername });
-  nickCell.append(nick);
-  li.append(nickCell);
-
+  // Solda Kick adi ve zaman, SAGDA oyun nicki + ⓘ. Odul oyun karakterine
+  // gittigi icin nick ile profil butonu yan yana duruyor; onceden nick
+  // solda, buton sagda kalinca ikisi birbirinden kopuk gorunuyordu.
   if (gameNick && kickUsername) {
     const kick = document.createElement('span');
     kick.className = 'kick';
@@ -512,7 +502,18 @@ function row({ gameNick, kickUsername, when, cls, prize, actions = [] }) {
     li.append(w);
   }
 
-  li.append(infoButton(gameNick), ...actions);
+  // Esneyen bosluk: nicki ve butonlari saga yaslar.
+  const bosluk = document.createElement('span');
+  bosluk.className = 'row-gap';
+  li.append(bosluk);
+
+  const nick = document.createElement('span');
+  nick.className = 'nick link';
+  nick.textContent = gameNick || kickUsername;
+  nick.title = `${gameNick || kickUsername} — profili aç`;
+  nick.onclick = () => openProfile({ gameNick, kickUsername });
+
+  li.append(nick, infoButton(gameNick), ...actions);
   return li;
 }
 
@@ -666,7 +667,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // Profil digerlerinin ustunde acildigi icin once o kapanir.
   if (!$('profile-modal').hidden) return closeProfile();
-  if (!$('theme-modal').hidden) return closeThemes();
   if (!$('prize-modal').hidden) closePrizes();
   if (!$('history-modal').hidden) closeHistory();
 });
@@ -674,25 +674,13 @@ document.addEventListener('keydown', (e) => {
 /* ---------- temalar ---------- */
 
 /**
- * Temalar. `attr` degeri <html data-theme="..."> icine yaziliyor; bos ise
- * varsayilan (style.css'teki Kick temasi) kaliyor. Yeni tema eklemek icin
+ * Temalar. Secim <html data-theme="..."> icine yaziliyor; 'kick' varsayilan
+ * oldugu icin nitelik istemiyor (style.css zaten o). Yeni tema eklemek icin
  * buraya bir satir ve bir CSS dosyasi yeterli.
- *
- * `swatch` renkleri yalnizca penceredeki onizleme seridi icin.
  */
 const TEMALAR = [
-  {
-    id: 'kick',
-    ad: 'Kick',
-    aciklama: 'Varsayılan: karanlık panel, yeşil vurgu.',
-    swatch: ['#131313', '#1a1a1a', '#4ef04e', '#f0f0f0'],
-  },
-  {
-    id: 'oyun',
-    ad: 'Oyun Harmanı',
-    aciklama: 'Altın çerçeve ve kırmızı bayrak başlıklar; listeler parşömen.',
-    swatch: ['#1a140d', '#c8983f', '#8d1d1d', '#eddcb6'],
-  },
+  { id: 'kick', ad: 'Kick — karanlık, yeşil vurgu' },
+  { id: 'oyun', ad: 'Oyun Harmanı — altın çerçeve, parşömen' },
 ];
 
 const okuTema = () => {
@@ -711,52 +699,19 @@ function temaUygula(id) {
   try {
     localStorage.setItem('tema', id);
   } catch { /* localStorage kapaliysa secim yalnizca bu oturumda gecerli */ }
-  renderThemes();
 }
 
-const openThemes = () => { $('theme-modal').hidden = false; renderThemes(); };
-const closeThemes = () => { $('theme-modal').hidden = true; };
-
-$('btn-theme').onclick = openThemes;
-$('theme-close').onclick = closeThemes;
-$('theme-modal').addEventListener('click', (e) => {
-  if (e.target === $('theme-modal')) closeThemes();
-});
-
-function renderThemes() {
-  const secili = okuTema();
-
-  $('theme-list').replaceChildren(
-    ...TEMALAR.map((t) => {
-      const li = document.createElement('li');
-      if (t.id === secili) li.className = 'active';
-      li.onclick = () => temaUygula(t.id);
-
-      const swatch = document.createElement('span');
-      swatch.className = 'theme-swatch';
-      swatch.append(...t.swatch.map((c) => {
-        const s = document.createElement('i');
-        s.style.background = c;
-        return s;
-      }));
-
-      const body = document.createElement('span');
-      body.className = 'theme-body';
-      const ad = document.createElement('b');
-      ad.textContent = t.ad;
-      const aciklama = document.createElement('span');
-      aciklama.textContent = t.aciklama;
-      body.append(ad, aciklama);
-
-      const tik = document.createElement('span');
-      tik.className = 'theme-check';
-      tik.textContent = t.id === secili ? '✓' : '';
-
-      li.append(swatch, body, tik);
-      return li;
-    }),
-  );
-}
+// Tema artik ayri bir pencere degil, ayarlar sutununda bir alan.
+$('tema').replaceChildren(
+  ...TEMALAR.map((t) => {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.textContent = t.ad;
+    return o;
+  }),
+);
+$('tema').value = okuTema();
+$('tema').onchange = () => temaUygula($('tema').value);
 
 /* ---------- katilimci profili ---------- */
 
@@ -820,7 +775,11 @@ function renderProfile(p) {
     ? 'Henüz sayılmış çekiliş yok'
     : `${p.ratedWins} / ${p.draws} çekiliş (yalnızca katılım sayacı açıldıktan sonrası)`;
 
-  $('stat-last').textContent = gunFarki(p);
+  $('stat-last').textContent = kazanamaSuresi(p);
+  // Etiket duruma gore degisiyor: hic kazanmamis birine "kazanamıyor"
+  // demek yanlis olurdu.
+  $('stat-last').nextElementSibling.textContent =
+    p?.daysSinceLastWin == null ? 'hiç kazanmadı' : 'kazanamıyor';
 
   const prizes = p?.prizes ?? [];
   $('profile-prizes-empty').hidden = prizes.length > 0;
@@ -831,12 +790,18 @@ function renderProfile(p) {
   $('profile-wins').replaceChildren(...wins.map(winRow));
 }
 
-/** "kaç gündür kazanamadığı" — hiç kazanmamis olabilir. */
-function gunFarki(p) {
-  if (!p) return '—';
-  if (p.daysSinceLastWin == null) return 'hiç kazanmadı';
-  if (p.daysSinceLastWin === 0) return 'bugün kazandı';
-  return `${p.daysSinceLastWin} gün`;
+/**
+ * Ne kadardir kazanamadigi. Ayni gun kazandiysa gun demek anlamsiz
+ * ("0 gün"), o yuzden saate duşuyoruz: "3 saattir". Gun gectiyse
+ * "5 gündür". Hic kazanmamissa gosterecek sure yok.
+ */
+function kazanamaSuresi(p) {
+  if (!p || p.daysSinceLastWin == null) return '—';
+  if (p.daysSinceLastWin > 0) return `${p.daysSinceLastWin} gündür`;
+
+  const saat = Math.floor((Date.now() - new Date(p.lastWinAt).getTime()) / 3_600_000);
+  // Bir saatten yeni kazanmalarda "0 saattir" yerine "1 saattir".
+  return `${Math.max(1, saat)} saattir`;
 }
 
 function profileTags(p) {

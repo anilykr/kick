@@ -301,41 +301,6 @@ h2.spaced { margin-top: 26px; }
 .modal-head h2 { margin: 0 0 16px; flex: 1; }
 .modal-head .icon-btn { margin-bottom: 16px; }
 
-/* ---------- temalar penceresi ---------- */
-
-/* Ayarlarin en altindaki tema dugmesi: sutun ekrana sigsin diye ince. */
-#btn-theme { padding: 9px 18px; }
-
-.theme-list { list-style: none; margin: 0; padding: 0; }
-.theme-list li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px;
-  border: 1px solid var(--border-soft);
-  border-radius: 11px;
-  cursor: pointer;
-}
-.theme-list li + li { margin-top: 10px; }
-.theme-list li:hover { border-color: var(--muted); }
-.theme-list li.active { border-color: var(--green); background: var(--accent-tint); }
-
-/* Temanin dort ana rengi: kucuk bir onizleme seridi. */
-.theme-swatch {
-  flex: 0 0 auto;
-  display: flex;
-  overflow: hidden;
-  width: 76px; height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.theme-swatch i { flex: 1; }
-
-.theme-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.theme-body b { font-size: 15px; }
-.theme-body span { font-size: 12px; color: var(--muted); }
-.theme-check { flex: 0 0 auto; width: 18px; color: var(--green); font-weight: 800; }
-
 /* ---------- katilimci profili ---------- */
 
 .profile-id {
@@ -373,15 +338,20 @@ h2.spaced { margin-top: 26px; }
   gap: 10px;
   margin: 18px 0 4px;
 }
+/* Kartlar esit yukseklikte; icerik dikeyde ortalaniyor - biri iki satira
+   tastiginda digerleri yukari yaslanmis gorunuyordu. */
 .stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 12px;
   border: 1px solid var(--border-soft);
   border-radius: 11px;
   background: var(--box);
   text-align: center;
 }
-.stat b { display: block; font-size: 20px; }
-.stat span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.stat b { font-size: 20px; line-height: 1.25; }
+.stat span { margin-top: 4px; font-size: 11px; color: var(--muted); }
 
 .profile-h {
   margin: 22px 0 8px;
@@ -588,13 +558,13 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   font-size: 14px;
 }
 .list.winners li + li { border-top: 1px solid var(--border-soft); }
-/* Bos alani tasiyici kapliyor; isim yalnizca metin kadar yer tutuyor ki
-   profil yalnizca isme basildiginda acilsin. */
-.list .nick-cell { flex: 1; min-width: 0; }
+/* Esneyen bosluk: solda Kick adi/zaman, sagda oyun nicki + butonlar. */
+.list .row-gap { flex: 1; min-width: 10px; }
+/* Isim yalnizca metin kadar yer tutuyor ki profil yalnizca isme
+   basildiginda acilsin, satirin bosluguna basinca degil. */
 .list .nick {
-  display: inline-block;
-  max-width: 100%;
-  vertical-align: middle;
+  flex: 0 1 auto;
+  max-width: 58%;
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -602,7 +572,17 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 }
 .list .nick.link { cursor: pointer; }
 .list .nick.link:hover { text-decoration: underline; }
-.list .kick { color: var(--muted); font-size: 12px; font-weight: 400; }
+/* Yer daralinca once Kick adi kisalsin, oyun nicki tam kalsin. */
+.list .kick {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
 .list .when { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .list li.sub .nick { color: var(--green); }
 .list li.repeat .when { color: var(--warn); }
