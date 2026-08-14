@@ -128,8 +128,8 @@ main {
 }
 
 h2 {
-  margin: 0 0 18px;
-  padding-bottom: 12px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border-soft);
   font-size: 21px;
   font-weight: 700;
@@ -174,8 +174,8 @@ h2.spaced { margin-top: 26px; }
   align-items: center;
   gap: 12px;
   width: 100%;
-  margin-bottom: 16px;
-  padding: 10px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
   border: 1px solid var(--green);
   border-radius: 10px;
   background: rgba(78, 240, 78, .07);
@@ -303,6 +303,9 @@ h2.spaced { margin-top: 26px; }
 
 /* ---------- temalar penceresi ---------- */
 
+/* Ayarlarin en altindaki tema dugmesi: sutun ekrana sigsin diye ince. */
+#btn-theme { padding: 9px 18px; }
+
 .theme-list { list-style: none; margin: 0; padding: 0; }
 .theme-list li {
   display: flex;
@@ -414,16 +417,29 @@ h2.spaced { margin-top: 26px; }
 
 /* ---------- form ---------- */
 
+/*
+ * flex: 1 yalnizca yan yana duran alanlar icin. Ayarlar sutunu da bir flex
+ * kolonu oldugu icin, dogrudan cocuk olan bir .field bunu alinca bos alanin
+ * tamamini yutup ortada kocaman bir bosluk birakiyordu.
+ */
 .field-row { display: flex; gap: 12px; }
-.field { flex: 1; min-width: 0; }
-.field.narrow { flex: 0 0 110px; }
+.field-row .field { flex: 1; min-width: 0; }
+.field-row .field.narrow { flex: 0 0 110px; }
+.field { min-width: 0; }
 
-.field, .slider, .toggle { display: block; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
+/* Ayarlar sutunu ekrana sigsin diye araliklar sik tutuluyor. */
+.field, .slider, .toggle { display: block; margin-bottom: 9px; font-size: 13px; color: var(--muted); }
+
+/* Kazanan onayi ve suresi tek satirda. */
+.claim-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.claim-row .toggle { flex: 1; margin-bottom: 0; }
+.claim-row .field { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; margin-bottom: 0; }
+.claim-row .field input { width: 68px; margin-top: 0; padding: 7px 8px; text-align: center; }
 
 input[type=text], input[type=number], select {
   width: 100%;
-  margin-top: 7px;
-  padding: 11px 13px;
+  margin-top: 6px;
+  padding: 9px 12px;
   background: var(--box);
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -439,7 +455,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--green); out
 input[type=range] {
   -webkit-appearance: none; appearance: none;
   width: 100%;
-  margin-top: 10px;
+  margin-top: 6px;
   height: 4px;
   border-radius: 999px;
   background: var(--border);
@@ -539,9 +555,9 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .btn-row { display: flex; gap: 12px; margin-top: 14px; }
 .btn-row .btn { flex: 1; }
 
-.hint { margin: 0 0 16px; font-size: 12px; color: var(--muted); }
+.hint { margin: 0 0 11px; font-size: 12px; color: var(--muted); }
 .hint.center { text-align: center; }
-.hint.accent { color: var(--green); font-weight: 600; margin-top: 12px; }
+.hint.accent { color: var(--green); font-weight: 600; margin-top: 8px; }
 .hint code, p code { padding: 1px 5px; border-radius: 4px; background: var(--box); color: var(--green); font-size: 11px; }
 
 /* ---------- kutular ve listeler ---------- */

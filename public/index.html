@@ -65,10 +65,12 @@
         🎁 Ödül eklenmedi — eklemek için tıkla
       </button>
 
-      <label class="field">Anahtar Kelime
+      <!-- Katılım biçimi ayrı bir satırda yazılıydı; aynı bilgiyi alttaki
+           "Dinleniyor: ..." satırı zaten gösteriyor, tekrarı kaldırıldı. -->
+      <label class="field" title="Katılım biçimi: kelime OyunNicki — örn. kutu Rionide">
+        Anahtar Kelime
         <input type="text" id="keyword" value="kutu" placeholder="boş = herkes">
       </label>
-      <p class="hint">Katılım biçimi: <code>kelime OyunNicki</code> — örn. <code>kutu Rionide</code></p>
 
       <label class="slider">Abonelik Süresi: <b id="minSubMonths-out">0</b> Ay
         <input type="range" id="minSubMonths" min="0" max="24" value="0">
@@ -97,19 +99,21 @@
         Oyun nicki zorunlu
       </label>
 
-      <label class="toggle">
-        <input type="checkbox" id="claimEnabled"><span class="track"></span>
-        Kazanan onayı
-      </label>
-
-      <label class="field">Onay Süresi (sn)
-        <input type="number" id="claimTimeoutSec" min="5" max="600" value="60">
-      </label>
+      <!-- Süre kutusu anahtarın yanında: altına alınca onay açıldığında
+           sütun uzuyor ve ayarlar ekrana sığmıyordu. -->
+      <div class="claim-row">
+        <label class="toggle">
+          <input type="checkbox" id="claimEnabled"><span class="track"></span>
+          Kazanan onayı
+        </label>
+        <label class="field" title="Kazananın onaylaması için verilen süre (saniye)">
+          <input type="number" id="claimTimeoutSec" min="5" max="600" value="60"> sn
+        </label>
+      </div>
 
       <p id="live-hint" class="hint center accent">—</p>
-      <p class="hint center">
-        Ayarlar anında uygulanır ve havuzu boşaltmaz — yeni kurala uymayanlar
-        listeden düşer. Havuzu boşaltmak için <strong>Sıfırla</strong>.
+      <p class="hint center" title="Ayarlar anında uygulanır ve havuzu boşaltmaz; yeni kurala uymayanlar listeden düşer. Havuzu boşaltmanın tek yolu Sıfırla düğmesidir.">
+        Ayarlar anında uygulanır, havuzu boşaltmaz.
       </p>
 
       <button id="btn-theme" class="btn ghost">🎨 Tema</button>

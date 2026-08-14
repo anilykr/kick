@@ -72,7 +72,11 @@ function applySettings(s) {
 }
 
 function updateLiveHint(s) {
-  $('claimTimeoutSec').disabled = !$('claimEnabled').checked;
+  // Onay kapaliyken sure kutusu bos yer kapliyordu; ayarlar sutunu ekrana
+  // sigsin diye yalnizca onay acikken gosteriliyor.
+  const onayAcik = $('claimEnabled').checked;
+  $('claimTimeoutSec').disabled = !onayAcik;
+  $('claimTimeoutSec').closest('.field').hidden = !onayAcik;
   $('live-hint').textContent = s.keyword
     ? `Dinleniyor: "${s.keyword} OyunNicki"`
     : "Dinleniyor: chat'e yazan herkes";
