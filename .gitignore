@@ -6,3 +6,4 @@ winners.json
 prizes.json
 banned.json
 stats.json
+*.yedek-*

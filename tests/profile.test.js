@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildProfile } from '../src/profile.js';
@@ -79,6 +79,62 @@ describe('Katilim sayaci', () => {
   test('nicksiz katilanlar Kick adiyla sayilir', async () => {
     await stats.recordDraw([katilimci('ali', '')]);
     assert.equal(stats.get({ kickUsername: 'ali' }).draws, 1);
+  });
+
+  test('eski kayitlar gun olcusune cevrilir (tek gun -> 1)', async () => {
+    // Sayacin her cekiliste arttigi donemden kalma kayit.
+    await writeFile(
+      path.join(DIR, 'stats.json'),
+      JSON.stringify({
+        rionide: {
+          gameNick: 'Rionide',
+          kickUsernames: ['Rionide'],
+          draws: 19,
+          firstSeen: '2026-08-14T17:31:18.771Z',
+          lastSeen: '2026-08-14T18:27:25.167Z',
+        },
+      }),
+    );
+
+    const eski = new ParticipationStats();
+    await eski.load();
+    const kayit = eski.get({ gameNick: 'Rionide' });
+    assert.equal(kayit.draws, 1);
+    assert.equal(kayit.lastDrawDay, '2026-08-14');
+
+    // Diske de yazilmis olmali; ikinci yukleme ayni sonucu vermeli.
+    const tekrar = new ParticipationStats();
+    await tekrar.load();
+    assert.equal(tekrar.get({ gameNick: 'Rionide' }).draws, 1);
+  });
+
+  test('gunlere yayilan eski kayit gun sayisiyla sinirlanir', async () => {
+    await writeFile(
+      path.join(DIR, 'stats.json'),
+      JSON.stringify({
+        rionide: {
+          gameNick: 'Rionide',
+          kickUsernames: ['Rionide'],
+          draws: 40,
+          firstSeen: '2026-08-10T10:00:00.000Z',
+          lastSeen: '2026-08-12T10:00:00.000Z',
+        },
+      }),
+    );
+
+    const eski = new ParticipationStats();
+    await eski.load();
+    // Uc gune yayilmis: en fazla uc cekilis olabilir.
+    assert.equal(eski.get({ gameNick: 'Rionide' }).draws, 3);
+  });
+
+  test('gecis yeni kayitlara dokunmaz', async () => {
+    await stats.recordDraw([katilimci('ali', 'Rionide')]);
+    const once = stats.get({ gameNick: 'Rionide' });
+
+    const tekrar = new ParticipationStats();
+    await tekrar.load();
+    assert.deepEqual(tekrar.get({ gameNick: 'Rionide' }), once);
   });
 
   test('bos havuzda cekilis kayit uretmez', async () => {

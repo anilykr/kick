@@ -29,6 +29,10 @@ const fmtDate = (iso) =>
     hour: '2-digit', minute: '2-digit',
   });
 
+/** Bugune ait listelerde tarih gereksiz; saat yeterli. */
+const fmtTime = (iso) =>
+  new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
 /* ---------- ayarlar (canli) ---------- */
 
 const SETTING_IDS = [
@@ -597,7 +601,9 @@ function renderWinners() {
     ...state.todayWinners.filter((e) => localDayOf(e.at) === todayLocal()).map((e) =>
       row({
         gameNick: e.gameNick, kickUsername: e.kickUsername,
-        when: fmtDate(e.at), prize: e.prize,
+        // Liste zaten bugune ait; tam tarih yerine saat yeterli ve isimlere
+        // yer birakiyor (tarihle birlikte nickler asiri kisaliyordu).
+        when: fmtTime(e.at), prize: e.prize,
         actions: [...reinclude(e.kickUsername), cancel(e)],
       }),
     ),

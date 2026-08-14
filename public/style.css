@@ -233,6 +233,9 @@ h2.spaced { margin-top: 26px; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* Bag olarak cizildiginde tarayicinin mavi link rengini almasin. */
+  color: inherit;
+  text-decoration: none;
 }
 .prize-list .name:hover { text-decoration: underline; }
 .prize-list .count-input {

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { normalizeNick, nickKey } from './nick.js';
 import { writeJsonAtomic } from './json-file.js';
-import { localDay } from './export.js';
+import { localDay, daysBetween } from './export.js';
 
 // Testler KICK_DATA_DIR ile baska bir dizine yonlendirebilsin diye ayri
 // tutuluyor: gercek katilim gecmisi yanlislikla silinmemeli.
@@ -39,6 +39,37 @@ export class ParticipationStats {
       this.#entries = new Map();
     }
     this.#loaded = true;
+    await this.#migrateGunBazli();
+  }
+
+  /**
+   * Eski kayitlari gun olcusune cevirir.
+   *
+   * Sayac onceden her CEKILISTE artiyordu: bir yayinda 19 kez cekilis
+   * yapilinca havuzdaki herkes "19 cekilise katildi" gorunuyordu. Oysa o
+   * gun tek bir cekilis yapilmisti, sadece 19 kazanan cikarilmisti.
+   *
+   * Eski kayitta gun kirilimi yok, elimizde yalnizca ilk/son gorulme var:
+   * ayni gune dusuyorsa 1, farkli gunlere yayiliyorsa aradaki gun sayisi
+   * ustten sinir olarak alinir. Bir kez calisir - donusen kayitta
+   * lastDrawDay olustugu icin tekrar dokunulmaz.
+   */
+  async #migrateGunBazli() {
+    let degisti = false;
+
+    for (const entry of this.#entries.values()) {
+      if (entry.lastDrawDay) continue; // zaten yeni bicim
+
+      const son = entry.lastSeen ?? entry.firstSeen;
+      const ilk = entry.firstSeen ?? son;
+      entry.draws = !ilk || !son || localDay(ilk) === localDay(son)
+        ? 1
+        : Math.max(1, Math.min(entry.draws ?? 1, daysBetween(ilk, son) + 1));
+      entry.lastDrawDay = son ? localDay(son) : null;
+      degisti = true;
+    }
+
+    if (degisti) await this.#persist();
   }
 
   /** Nicksiz katilanlar da sayilabilsin diye Kick adina duseriz. */
