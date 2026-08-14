@@ -68,18 +68,14 @@ function applySettings(s) {
   }
   $('claimEnabled').checked = s.claimTimeoutSec > 0;
   if (s.claimTimeoutSec > 0) $('claimTimeoutSec').value = s.claimTimeoutSec;
-  updateLiveHint(s);
+  updateLiveHint();
 }
 
-function updateLiveHint(s) {
-  // Onay kapaliyken sure kutusu bos yer kapliyordu; ayarlar sutunu ekrana
-  // sigsin diye yalnizca onay acikken gosteriliyor.
+/** Onay kapaliyken sure kutusu bos yer kapliyor; yalnizca acikken gorunur. */
+function updateLiveHint() {
   const onayAcik = $('claimEnabled').checked;
   $('claimTimeoutSec').disabled = !onayAcik;
   $('claimTimeoutSec').closest('.field').hidden = !onayAcik;
-  $('live-hint').textContent = s.keyword
-    ? `Dinleniyor: "${s.keyword} OyunNicki"`
-    : "Dinleniyor: chat'e yazan herkes";
 }
 
 // Ayarlar canli uygulaniyor; yazarken her tusa istek atmamak icin bekletiyoruz.
@@ -88,7 +84,7 @@ function scheduleSave(delay = 400) {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     const res = await post('/api/settings', readSettings());
-    if (res.settings) updateLiveHint(res.settings);
+    void res;
   }, delay);
 }
 
@@ -96,7 +92,7 @@ for (const id of [...SETTING_IDS, 'claimEnabled', 'claimTimeoutSec']) {
   const el = $(id);
   const instant = el.type === 'checkbox' || el.type === 'range';
   el.addEventListener(instant ? 'change' : 'input', () => {
-    updateLiveHint(readSettings());
+    updateLiveHint();
     scheduleSave(instant ? 0 : 400);
   });
 }
@@ -411,7 +407,9 @@ function setChannel(channel, fallbackSlug) {
 }
 
 const CONN_LABELS = {
-  connected: 'chat bağlı',
+  // Rozet CSS'te buyuk harfe cevriliyor; Turkce'de 'i' -> 'İ' oldugu icin
+  // "ONLİNE" cikiyordu. Metni zaten buyuk yazip donusumu etkisiz birakiyoruz.
+  connected: 'ONLINE',
   connecting: 'bağlanıyor',
   disconnected: 'kopuk',
   'waiting-panel': 'kanal çözülüyor',

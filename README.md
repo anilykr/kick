@@ -338,7 +338,8 @@ Yetki yoksa çekiliş yine çalışır, sadece duyuru gönderilmez.
 
 ## Temalar
 
-Ayarlar sütunundaki **🎨 Tema** alanından seçilir. Seçim anında uygulanır ve
+Sağ üstteki **⚙** düğmesiyle açılan panelden (kayıt ve men listesinin
+bulunduğu bölüm) **🎨 Tema** alanından seçilir. Seçim anında uygulanır ve
 tarayıcıda (`localStorage`) saklanır; panel her açılışta aynı temayla gelir.
 
 | Tema | Görünüm |

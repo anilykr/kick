@@ -20,7 +20,7 @@
 
   <header>
     <div class="channel">
-      Bağlı Kanal: <strong id="channel-name">—</strong>
+      <strong id="channel-name">—</strong>
       <span id="conn" class="badge connecting">bağlanıyor</span>
     </div>
     <div class="head-actions">
@@ -65,8 +65,7 @@
         🎁 Ödül eklenmedi — eklemek için tıkla
       </button>
 
-      <!-- Katılım biçimi ayrı bir satırda yazılıydı; aynı bilgiyi alttaki
-           "Dinleniyor: ..." satırı zaten gösteriyor, tekrarı kaldırıldı. -->
+      <!-- Katılım biçimi açıklaması title'da; panelde ayrı satır tutmuyor. -->
       <label class="field" title="Katılım biçimi: kelime OyunNicki — örn. kutu Rionide">
         Anahtar Kelime
         <input type="text" id="keyword" value="kutu" placeholder="boş = herkes">
@@ -111,15 +110,6 @@
         </label>
       </div>
 
-      <label class="field" title="Panelin görünümü; seçim tarayıcında saklanır">
-        🎨 Tema
-        <select id="tema"></select>
-      </label>
-
-      <p id="live-hint" class="hint center accent">—</p>
-      <p class="hint center" title="Ayarlar anında uygulanır ve havuzu boşaltmaz; yeni kurala uymayanlar listeden düşer. Havuzu boşaltmanın tek yolu Sıfırla düğmesidir.">
-        Ayarlar anında uygulanır, havuzu boşaltmaz.
-      </p>
     </section>
 
     <!-- ---------------- Katılımcılar ---------------- -->
@@ -204,6 +194,11 @@
         <ul id="log"></ul>
       </div>
     </div>
+
+    <label class="field theme-field" title="Panelin görünümü; seçim tarayıcında saklanır">
+      🎨 Tema
+      <select id="tema"></select>
+    </label>
   </div>
 </div>
 

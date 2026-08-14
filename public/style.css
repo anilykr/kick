@@ -782,6 +782,8 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   padding-top: 16px;
   border-top: 1px solid var(--border-soft);
 }
+/* Tema secimi de bu panelde: ⚙ ile acilan "kayit ve men" bolumu. */
+.theme-field { max-width: 340px; margin: 16px 0 0; }
 #log-wrap h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 #log { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; font: 12px/1.7 ui-monospace, Consolas, monospace; color: var(--muted); }
 #log li.warn { color: var(--warn); }
