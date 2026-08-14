@@ -92,6 +92,41 @@ main {
 
 .col { display: flex; flex-direction: column; min-width: 0; }
 
+/*
+ * Genis duzende panel EKRANA SIGAR: sayfanin kendi kaydirma cubugu olmaz,
+ * kaydirma listelerin icinde kalir. Kolonlar kalan yuksekligi paylasir,
+ * kutular da onu doldurur - ne asagida bos alan kalir ne sayfa uzar.
+ *
+ * Dar duzende (tek kolon) icerik zaten ust uste diziliyor; orada sayfa
+ * kaydirmasi normal, yoksa alt kolonlar kirpilirdi.
+ */
+@media (min-width: 1181px) {
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+
+  .shell {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* min-height: 0 olmadan flex/grid ogeleri icerikten kucultulemez. */
+  main { flex: 1; min-height: 0; }
+  .col { min-height: 0; }
+  /* Asagidaki .box kurali 420px taban veriyor; secici burada daha ozel
+     olmali, yoksa dosyada sonra geldigi icin o kazanir ve panel uzar. */
+  .col > .box { min-height: 0; }
+
+  /* Ayarlar sutunu ekrana sigmazsa kendi icinde kaysin. Yatayi acikca
+     kapatiyoruz: tek eksene auto verilince tarayici digerini de auto
+     yapiyor ve altta gereksiz bir yatay cubuk beliriyordu. */
+  .col:first-child { overflow: hidden auto; }
+
+  /* Kayit paneli acilinca ustteki kolonlardan yer alir, sayfayi uzatmaz. */
+  #log-wrap { flex: 0 0 auto; }
+}
+
 h2 {
   margin: 0 0 18px;
   padding-bottom: 12px;
