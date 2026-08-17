@@ -1168,49 +1168,143 @@ function renderBoard() {
     ? `${secen.gameNick || secen.kickUsername} kart seçiyor`
     : 'Kart tahtası';
 
-  $('board-grid').replaceChildren(...cards.map((c) => cardEl(c, Boolean(secen))));
+  const grid = $('board-grid');
+  const mevcut = [...grid.children];
+
+  // Tahta ayni ise elemanlari YERINDE guncelliyoruz. Her seferinde sifirdan
+  // cizmek kartlari "zaten donuk" dogurdugu icin cevirme animasyonu hic
+  // oynamiyordu.
+  if (mevcut.length === cards.length) {
+    cards.forEach((c, i) => guncelleKart(mevcut[i], c, Boolean(secen)));
+  } else {
+    grid.replaceChildren(...cards.map((c, i) => yeniKart(c, Boolean(secen), i)));
+  }
+  yerlestir();
 }
 
-/** Tek kart: kapaliyken numara, acikken odul gorseli. */
-function cardEl(card, secilebilir) {
+/** Bos kart iskeleti; icerigi guncelleKart dolduruyor. */
+function yeniKart(card, secilebilir, sira) {
   const el = document.createElement('button');
   el.type = 'button';
-  el.className = `card${card.revealed ? ' open' : ''}`;
-  el.disabled = card.revealed || !secilebilir;
+  el.className = 'card';
 
   const inner = document.createElement('span');
   inner.className = 'card-inner';
 
   const back = document.createElement('span');
   back.className = 'card-face card-back';
-  back.textContent = card.no;
+  const no = document.createElement('b');
+  no.className = 'card-no';
+  no.textContent = card.no;
+  back.append(no);
 
   const front = document.createElement('span');
   front.className = 'card-face card-front';
-  if (card.revealed && card.prize) {
-    const img = document.createElement('img');
-    img.src = card.prize.image ?? '';
-    // Ad zaten altta yaziyor; gorsel yuklenmezse alt metni tekrar etmesin.
-    img.alt = '';
-    const ad = document.createElement('b');
-    ad.textContent = card.prize.name ?? '';
-    front.append(img, ad);
-    el.title = `${card.no}. kart — ${card.prize.name}${
-      card.winner?.gameNick ? ` · ${card.winner.gameNick}` : ''
-    }`;
-  } else {
-    front.textContent = card.no;
-  }
 
   inner.append(back, front);
   el.append(inner);
 
-  if (!el.disabled) {
-    el.title = `${card.no}. kartı aç`;
-    el.onclick = () => revealCard(card.no, el);
-  }
+  // Tahta kurulurken kartlar sirayla yerine dususun.
+  el.style.setProperty('--sira', sira);
+  el.classList.add('deal');
+  el.addEventListener('animationend', () => el.classList.remove('deal'), { once: true });
+
+  guncelleKart(el, card, secilebilir, { ilk: true });
   return el;
 }
+
+/**
+ * Karti gelen duruma gore gunceller.
+ * Kapali -> acik gecisinde CSS gecisi devreye girer (kart doner); sayfa
+ * yenilendiginde zaten acik olanlar animasyonsuz acik dogar.
+ */
+function guncelleKart(el, card, secilebilir, { ilk = false } = {}) {
+  el.disabled = card.revealed || !secilebilir;
+
+  if (card.revealed) {
+    const front = el.querySelector('.card-front');
+    if (!front.dataset.dolu) {
+      front.replaceChildren();
+      if (card.prize) {
+        const img = document.createElement('img');
+        img.src = card.prize.image ?? '';
+        // Ad zaten altta yaziyor; gorsel yuklenmezse alt metni tekrarlamasin.
+        img.alt = '';
+        const ad = document.createElement('b');
+        ad.textContent = card.prize.name ?? '';
+        front.append(img, ad);
+      } else {
+        front.textContent = card.no;
+      }
+      front.dataset.dolu = '1';
+    }
+
+    el.title = card.prize
+      ? `${card.no}. kart — ${card.prize.name}${
+          card.winner?.gameNick ? ` · ${card.winner.gameNick}` : ''
+        }`
+      : `${card.no}. kart`;
+
+    if (!el.classList.contains('open')) {
+      // Ilk cizimde animasyon istemiyoruz: gecisi kapatip aciyoruz.
+      if (ilk) {
+        el.classList.add('anim-yok', 'open');
+        requestAnimationFrame(() => el.classList.remove('anim-yok'));
+      } else {
+        el.classList.add('open');
+      }
+    }
+  } else {
+    el.classList.remove('open');
+    el.title = secilebilir ? `${card.no}. kartı aç` : `${card.no}. kart`;
+    el.onclick = secilebilir ? () => revealCard(card.no, el) : null;
+  }
+}
+
+/**
+ * Kartlari tahtaya sigdirir: kart sayisi azsa buyurler, cok olunca kucuur.
+ * Her sutun sayisi icin sigacak en buyuk kart olculuyor ve en iyisi
+ * seciliyor - CSS tek basina "N karti su alana doldur" diyemiyor.
+ */
+let sonYerlesim = '';
+
+function yerlestir() {
+  const grid = $('board-grid');
+  const adet = state.board?.cards?.length ?? 0;
+  if (!adet) return;
+
+  const W = grid.clientWidth;
+  const H = grid.clientHeight;
+  if (W <= 0 || H <= 0) return;
+
+  // Ayni olcu icin yeniden yazmiyoruz: ozellikleri her seferinde set etmek
+  // ResizeObserver'i tekrar tetikleyip sonsuz donguye sokuyordu (panel
+  // kilitleniyordu).
+  const imza = `${adet}x${W}x${H}`;
+  if (imza === sonYerlesim) return;
+  sonYerlesim = imza;
+
+  const BOSLUK = 10;
+  const ORAN = 7 / 5;          // kart yuksekligi / genisligi
+  const EN_BUYUK = 190;        // az kartta absurt buyumesin
+
+  let iyi = { sutun: 1, en: 0 };
+  for (let sutun = 1; sutun <= adet; sutun += 1) {
+    const satir = Math.ceil(adet / sutun);
+    const enGenis = (W - BOSLUK * (sutun - 1)) / sutun;
+    const enYuksek = (H - BOSLUK * (satir - 1)) / satir / ORAN;
+    const en = Math.min(enGenis, enYuksek, EN_BUYUK);
+    if (en > iyi.en) iyi = { sutun, en };
+  }
+
+  grid.style.setProperty('--kart-sutun', iyi.sutun);
+  grid.style.setProperty('--kart-en', `${Math.floor(iyi.en)}px`);
+}
+
+// Pencere/kutu boyu degisince kartlar yeniden sigsin. Izgaranin KENDISINI
+// degil kapsayicisini izliyoruz: izlenen ogeyi yeniden boyutlandirmak
+// gozlemciyi kendi kendine tetikler.
+new ResizeObserver(() => yerlestir()).observe($('board-view'));
 
 async function revealCard(no, el) {
   el.disabled = true;
