@@ -7,6 +7,7 @@ import { WinnerLog } from './winner-log.js';
 import { PrizeStore } from './prize-store.js';
 import { BanStore } from './ban-store.js';
 import { ParticipationStats } from './stats.js';
+import { Board } from './board.js';
 import { createServer } from './server.js';
 import { getAccessToken } from './oauth.js';
 
@@ -50,6 +51,10 @@ context.banned = bans.list();
 const stats = new ParticipationStats();
 await stats.load();
 
+const board = new Board();
+await board.load();
+context.board = board.state();
+
 console.log(
   `📒 kazanan: ${winnerLog.size} kayit | odul: ${prizes.list().length} | ` +
     `men: ${bans.list().length} | katilimci: ${stats.size}`,
@@ -59,7 +64,9 @@ const proxy = new BrowserProxy();
 const giveaway = new Giveaway(
   proxy,
   winnerLog,
-  () => prizes.active,
+  // Kart modunda odul cekiliste degil, kazanan kart actiginda belli oluyor;
+  // kayit once odulsuz yazilir, kart acilinca odul islenir.
+  () => (giveaway.settings.mode === 'cards' ? null : prizes.active),
   (user, nick) => bans.isBanned(user, nick),
   stats,
 );
@@ -76,6 +83,7 @@ const { server, broadcast } = createServer({
   bans,
   winnerLog,
   stats,
+  board,
   onManualChannel: applyManualChannel,
 });
 

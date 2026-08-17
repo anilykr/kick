@@ -29,6 +29,8 @@ doğrudan chat'e bağlanır.
 - **Başlat butonu yok** — bot chat'i sürekli dinler, anahtar kelimeyi yazan
   havuza girer. Sen sadece "Çek" dersin. **Ayarlar anında uygulanır ve havuzu
   boşaltmaz** — anahtar kelime dahil (aşağıda)
+- **İki çekiliş modu** — 🎲 klasik (ödül baştan belli) ve 🃏 kart seçme
+  (kazanan kart seçer, ödül kartın arkasından çıkar) — (aşağıda)
 - **Ödüller** — ayrı pencereden eşya bağlantısı + adet gir, ad ve görsel
   otomatik çekilir; kazanan ekranında ne kazandığı yazar (aşağıda)
 - **Men etme** — katılımcı satırındaki `⊘` ile kişiyi çekilişten çıkarır;
@@ -199,6 +201,37 @@ görselleri ve o güne ait TXT indirme bağlantısı.
 
 > Bot gece yarısını geçerse panel kendiliğinden yeni güne döner, yenilemene
 > gerek yok. Geçmiş bir güne bakıyorsan ekran altından çekilmez.
+
+## Çekiliş modları
+
+Ayarlardaki **Çekiliş Modu** ile seçilir:
+
+| Mod | Nasıl işler |
+|---|---|
+| 🎲 **Klasik** | Ödül baştan bellidir (aktif ödül). Çark döner, kazanan çıkar, ödül anında kayda geçer. |
+| 🃏 **Kart seçme** | Ekranda kapalı kartlar durur. Çark döner, kazanan çıkar, **kazanan bir kart seçer**; yayıncı o karta tıklar, kart döner ve ödül ortaya çıkar. |
+
+### Kart modu
+
+**ÖDÜL SAYISI = KART SAYISI.** Tahta ödül listesinden kurulur ve her kalem
+**adedi kadar** kart üretir: `Topaz ×6 + Sandık ×4 + Jeton ×2` → **12 kart**.
+Boş kart yoktur; her kartın arkasında bir ödül vardır. Kart sayısını
+ayarlamak için ödül adetlerini değiştirip **Tahtayı Kur** de.
+
+Akış:
+
+1. **Tahtayı Kur** — kartlar karıştırılıp kapalı dizilir (`board.json`)
+2. **Çekilişi Çek** — çark döner, kazanan belli olur (ödül henüz yok)
+3. **🃏 Kart Seçsin** — tahta açılır, başlıkta "X kart seçiyor" yazar
+4. Kazanan chat'te kart numarasını söyler, **yayıncı o karta tıklar**
+5. Kart animasyonla döner, ödül ortaya çıkar ve kazananın kaydına işlenir
+
+> **Kapalı kartların ödülü panele hiç gönderilmez.** Tarayıcıda dursaydı
+> yayında (devtools, kaynak görüntüleme) sızabilirdi; sunucu yalnızca açılan
+> kartın ödülünü yollar.
+
+Tahta çekilişler arası kalıcıdır: her kazanan bir kart açar, kartlar azalır.
+Yeni tahta kurmak eskisini tamamen sıfırlar.
 
 ## Ayarlar havuzu boşaltmaz
 
@@ -400,6 +433,7 @@ kontrolü (ağ gerektiriyor) ve panel arayüzü.
 | [tests/stores.test.js](tests/stores.test.js) | Men listesi ve kazanan kaydı (diske yazan) |
 | [tests/export.test.js](tests/export.test.js) | Kazanan listesi dışa aktarımı |
 | [tests/slot.test.js](tests/slot.test.js) | Çark şeridi (yan yana tekrar, kazananın yeri) |
+| [tests/board.test.js](tests/board.test.js) | Kart tahtası ve ödülün kayda işlenmesi |
 
 ## Dosyalar
 
@@ -412,6 +446,7 @@ kontrolü (ağ gerektiriyor) ve panel arayüzü.
 | [src/channel-cache.js](src/channel-cache.js) | chatroom_id'yi diske yazar, panel bağımlılığını kaldırır |
 | [src/winner-log.js](src/winner-log.js) | Kalıcı kazanan kaydı (oyun nicki anahtarlı) |
 | [src/stats.js](src/stats.js) | Katılım sayacı — kim kaç çekilişe girdi |
+| [src/board.js](src/board.js) | Kart tahtası (kart modu) — ödülleri kartlara dağıtır |
 | [src/profile.js](src/profile.js) | Profil özeti (kayıt + sayaç + canlı durum) |
 | [src/nick.js](src/nick.js) | Oyun nicki normalleştirme ve eşleştirme |
 | [src/json-file.js](src/json-file.js) | Sıraya dizilmiş atomik JSON yazma |

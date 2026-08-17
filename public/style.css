@@ -689,6 +689,105 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .slot-marker::before { top: -2px; border-top-color: var(--green); }
 .slot-marker::after { bottom: -2px; border-bottom-color: var(--green); }
 
+/* ---------- kart tahtasi (ikinci mod) ---------- */
+
+#board-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--box);
+  overflow: hidden;
+}
+.board-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 700;
+}
+#board-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-count { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+/* Kart sayisi degistikce sutunlar kendiliginden sigar. */
+.board-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.card {
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: none;
+  background: none;
+  /* Ceviriyi cocuk yapiyor: perspektif burada duruyor. */
+  perspective: 600px;
+  cursor: pointer;
+}
+.card:disabled { cursor: default; }
+.card-inner {
+  position: relative;
+  display: block;
+  width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(.2, .8, .25, 1);
+}
+.card.open .card-inner { transform: rotateY(180deg); }
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  /* Arka yuz gorunmesin diye; olmadan iki yuz ust uste biniyor. */
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+.card-back {
+  border: 1px solid var(--green);
+  background:
+    repeating-linear-gradient(45deg, rgba(78, 240, 78, .08) 0 6px, transparent 6px 12px),
+    var(--shell);
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 800;
+}
+.card:not(:disabled):hover .card-back { filter: brightness(1.35); }
+.card-front {
+  transform: rotateY(180deg);
+  border: 1px solid var(--border);
+  background: var(--shell);
+  color: var(--text);
+}
+.card-front img { width: 60%; height: 55%; object-fit: contain; }
+.card-front b {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+  /* Uzun esya adlari iki satirda kesiliyor. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.winner-actions { display: flex; justify-content: center; gap: 10px; }
+
 /* satir eylem butonlari (men et / yeniden dahil et) */
 .act-btn {
   flex: 0 0 auto;
@@ -714,7 +813,8 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 
 #winner-card { text-align: center; }
 /* Kazanan kartini kapatip katilimci listesine donmek icin. */
-#winner-ok { margin-top: 18px; padding: 9px 26px; }
+.winner-actions { margin-top: 18px; }
+#winner-ok, #winner-pick { padding: 9px 26px; }
 .won-label {
   font-size: 11px;
   font-weight: 700;

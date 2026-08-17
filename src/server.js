@@ -27,7 +27,7 @@ const MIME = {
  * @param {(input: any) => Promise<object>} deps.onManualChannel elle girilen chatroom id
  */
 export function createServer({
-  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, stats,
+  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, stats, board,
 }) {
   /** @type {Set<http.ServerResponse>} */
   const clients = new Set();
@@ -66,7 +66,7 @@ export function createServer({
       }
       if (url.pathname.startsWith('/api/')) {
         return await handleApi(req, res, url, {
-          giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, broadcast,
+          giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, board, broadcast,
         });
       }
       return await serveStatic(url.pathname, res);
@@ -90,6 +90,14 @@ function publishBans(bans, context, broadcast) {
   const stateNow = { banned: bans.list() };
   Object.assign(context, stateNow);
   broadcast?.({ type: 'banned', ...stateNow });
+  return stateNow;
+}
+
+/** Kart tahtasini context'e yazip acik tum panellere duyurur. */
+function publishBoard(board, context, broadcast) {
+  const stateNow = { board: board.state() };
+  Object.assign(context, stateNow);
+  broadcast?.({ type: 'board', ...stateNow });
   return stateNow;
 }
 
@@ -154,7 +162,7 @@ function handleSse(req, res, { clients, giveaway, proxy, context }) {
 }
 
 async function handleApi(req, res, url, {
-  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, broadcast,
+  giveaway, proxy, context, onManualChannel, prizes, bans, winnerLog, board, broadcast,
 }) {
   const json = (data, code = 200) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -244,6 +252,32 @@ async function handleApi(req, res, url, {
       giveaway.reinclude(silinen.kickUsername);
       return json({ ok: true, ...publishWinners(winnerLog, context, broadcast) });
     }
+
+    // --- kart modu ---
+    /** Odul listesinden yeni tahta kurar: her odul adedi kadar kart. */
+    case '/api/board/new': {
+      await board.build(prizes.list());
+      return json({ ok: true, ...publishBoard(board, context, broadcast) });
+    }
+    case '/api/board/clear': {
+      await board.clear();
+      return json({ ok: true, ...publishBoard(board, context, broadcast) });
+    }
+    /**
+     * Karti acar. Odul kart acilinca belli oldugu icin kazananin kaydina
+     * da burada isleniyor (kayit cekilis aninda odulsuz yazilmisti).
+     */
+    case '/api/board/reveal': {
+      const card = await board.reveal(body.no, body.winner);
+      if (!card) return json({ ok: false, error: 'kart yok ya da zaten açık' }, 400);
+
+      let entry = null;
+      if (body.at) entry = await winnerLog?.setPrize({ at: body.at, prize: card.prize });
+
+      const durum = publishBoard(board, context, broadcast);
+      if (entry) publishWinners(winnerLog, context, broadcast);
+      return json({ ok: true, card, entry, ...durum });
+    }
     default:
       return json({ error: 'bilinmeyen uc' }, 404);
   }
@@ -256,6 +290,7 @@ function normalizeSettings(body = {}) {
     return Number.isFinite(n) && n >= 0 ? n : fallback;
   };
   return {
+    mode: body.mode === 'cards' ? 'cards' : 'classic',
     keyword: String(body.keyword ?? '').trim(),
     requireGameNick: Boolean(body.requireGameNick),
     subOnly: Boolean(body.subOnly),

@@ -7,6 +7,9 @@ import { localDay } from './export.js';
 /** @typedef {'collecting'|'drawing'|'claiming'} Phase */
 
 export const DEFAULT_SETTINGS = {
+  // 'classic' -> odul cekilis aninda belli
+  // 'cards'   -> kazanan kart secer, odul kart acilinca belli olur
+  mode: 'classic',
   keyword: 'kutu',        // bos string -> chat'e yazan herkes katilir
   requireGameNick: true,  // kelimeden sonra oyun nicki yazilmasi zorunlu mu
   subOnly: false,

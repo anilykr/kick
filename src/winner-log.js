@@ -104,6 +104,29 @@ export class WinnerLog {
     return silinen;
   }
 
+  /**
+   * Kayda sonradan odul ekler - kart modunda kazanan once belli oluyor,
+   * odul kart acilinca ortaya cikiyor.
+   *
+   * @returns {object|null} guncellenen kayit
+   */
+  async setPrize({ at, prize }) {
+    const entry = this.#entries.find((e) => e.at === at);
+    if (!entry) return null;
+
+    entry.prize = prize
+      ? {
+          id: prize.id,
+          name: prize.name,
+          count: prize.count ?? 1,
+          image: prize.image,
+          url: prize.url,
+        }
+      : null;
+    await this.#persist();
+    return entry;
+  }
+
   /** En yeniden eskiye dogru son N kayit. */
   recent(limit = 50) {
     return this.#entries.slice(-limit).reverse();

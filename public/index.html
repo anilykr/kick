@@ -65,6 +65,14 @@
         🎁 Ödül eklenmedi — eklemek için tıkla
       </button>
 
+      <label class="field" title="Klasik: ödül çekiliş anında belli. Kart: kazanan kart seçer, ödül kart açılınca ortaya çıkar.">
+        Çekiliş Modu
+        <select id="mode">
+          <option value="classic">🎲 Klasik — ödül baştan belli</option>
+          <option value="cards">🃏 Kart seçme — ödül kartın arkasında</option>
+        </select>
+      </label>
+
       <!-- Katılım biçimi açıklaması title'da; panelde ayrı satır tutmuyor. -->
       <label class="field" title="Katılım biçimi: kelime OyunNicki — örn. kutu Rionide">
         Anahtar Kelime
@@ -145,8 +153,25 @@
               </div>
             </div>
 
-            <button id="winner-ok" class="btn ghost">Tamam</button>
+            <div class="winner-actions">
+              <!-- Kart modunda kazanan belli olunca tahtaya geçiliyor. -->
+              <button id="winner-pick" class="btn grey" hidden>🃏 Kart Seçsin</button>
+              <button id="winner-ok" class="btn ghost">Tamam</button>
+            </div>
           </div>
+        </div>
+
+        <!-- ---------------- Kart tahtası (ikinci mod) ---------------- -->
+        <div id="board-view" hidden>
+          <div class="board-head">
+            <span id="board-title">Kart seçimi</span>
+            <span id="board-count" class="board-count">—</span>
+            <button id="board-close" class="icon-btn" aria-label="Kapat">✕</button>
+          </div>
+          <div id="board-grid" class="board-grid"></div>
+          <p id="board-empty" class="hint center" hidden>
+            Tahta kurulmadı — ödül ekleyip <b>Tahtayı Kur</b> de.
+          </p>
         </div>
 
         <p id="stage-hint" class="empty">İlk katılımcı bekleniyor</p>
@@ -160,6 +185,12 @@
       <div class="btn-row">
         <button id="btn-draw" class="btn grey" disabled>Çekilişi Çek</button>
         <button id="btn-reset" class="btn red">Sıfırla</button>
+      </div>
+
+      <!-- Yalnızca kart modunda görünür. -->
+      <div id="board-row" class="btn-row" hidden>
+        <button id="btn-board" class="btn ghost">🃏 Tahtayı Göster</button>
+        <button id="btn-board-new" class="btn ghost">Tahtayı Kur</button>
       </div>
     </section>
 

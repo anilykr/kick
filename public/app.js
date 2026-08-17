@@ -17,6 +17,9 @@ const state = {
   // Sag sutunun gosterdigi gun ve (gecmis gun secilmisse) o gunun kayitlari.
   viewDay: new Date().toLocaleDateString('sv-SE'),
   dayWinners: [],
+  // Kart modu: tahta durumu ve kart secmeyi bekleyen kazanan.
+  board: { total: 0, revealed: 0, cards: [] },
+  cardPicker: null,
   profileUrl: 'https://dwar.gen.tr/user_info.php?nick={nick}',
 };
 
@@ -39,9 +42,12 @@ const fmtTime = (iso) =>
 /* ---------- ayarlar (canli) ---------- */
 
 const SETTING_IDS = [
-  'keyword', 'requireGameNick', 'subOnly', 'minSubMonths', 'subMultiplier',
+  'mode', 'keyword', 'requireGameNick', 'subOnly', 'minSubMonths', 'subMultiplier',
   'minFollowDays', 'cooldownDays',
 ];
+
+/** Kart modunda mi? Panelin bircok yeri buna gore degisiyor. */
+const kartModu = () => $('mode').value === 'cards';
 
 for (const id of ['minSubMonths', 'subMultiplier', 'minFollowDays', 'cooldownDays']) {
   const input = $(id);
@@ -79,6 +85,10 @@ function updateLiveHint() {
   const onayAcik = $('claimEnabled').checked;
   $('claimTimeoutSec').disabled = !onayAcik;
   $('claimTimeoutSec').closest('.field').hidden = !onayAcik;
+
+  // Tahta dugmeleri yalnizca kart modunda.
+  $('board-row').hidden = !kartModu();
+  if (!kartModu()) hideBoard();
 }
 
 // Ayarlar canli uygulaniyor; yazarken her tusa istek atmamak icin bekletiyoruz.
@@ -256,6 +266,7 @@ function handle(e) {
         wonThisRound: e.wonThisRound ?? [],
         // Sayfa yenilendiginde onay bekleyen varsa listede o gorunsun.
         claimWinner: e.pendingClaim ? e.winners?.[0] ?? null : null,
+        board: e.board ?? { total: 0, revealed: 0, cards: [] },
       });
       applySettings(e.settings);
       renderAll();
@@ -351,7 +362,15 @@ function handle(e) {
 
     case 'winner-logged':
       state.todayWinners.unshift(e.entry);
+      // Kart modunda kayit odulsuz yaziliyor; kart acilinca islenecek.
+      // Kazananin kaydini tutuyoruz ki hangi satira odul yazacagimizi bilelim.
+      if (kartModu()) state.cardPicker = e.entry;
       renderWinners();
+      break;
+
+    case 'board':
+      state.board = e.board ?? { total: 0, revealed: 0, cards: [] };
+      renderBoard();
       break;
 
     case 'winners-updated':
@@ -426,6 +445,7 @@ function renderAll() {
   renderWinners();
   renderPrizes();
   renderBanned();
+  renderBoard();
 }
 
 function setChannel(channel, fallbackSlug) {
@@ -1112,6 +1132,126 @@ function hideOverlay() {
   $('stage-hint').hidden = state.participants.length > 0;
 }
 
+/* ---------- kart tahtasi (ikinci mod) ---------- */
+
+/**
+ * Kart modu akisi:
+ *   cekilis -> cark -> kazanan karti -> "Kart Seçsin" -> tahta acilir
+ *   -> yayinci kazananin soyledigi karta tiklar -> kart doner, odul cikar
+ *
+ * Kapali kartlarin odulu panele hic gelmiyor (sunucu gizliyor), o yuzden
+ * burada "hangi kartta ne var" bilgisi yok - acilan kart sunucudan doner.
+ */
+const hideBoard = () => { $('board-view').hidden = true; };
+
+function showBoard(picker = null) {
+  state.cardPicker = picker ?? state.cardPicker;
+  $('overlay').hidden = false;
+  $('winner-card').hidden = true;
+  $('slot').hidden = true;
+  $('stage-hint').hidden = true;
+  $('board-view').hidden = false;
+  renderBoard();
+}
+
+function renderBoard() {
+  const { total = 0, revealed = 0, cards = [] } = state.board ?? {};
+  const kalan = total - revealed;
+
+  $('board-count').textContent = total
+    ? `${kalan} kapalı · ${revealed} açık · toplam ${total}`
+    : 'tahta yok';
+  $('board-empty').hidden = total > 0;
+
+  const secen = state.cardPicker;
+  $('board-title').textContent = secen
+    ? `${secen.gameNick || secen.kickUsername} kart seçiyor`
+    : 'Kart tahtası';
+
+  $('board-grid').replaceChildren(...cards.map((c) => cardEl(c, Boolean(secen))));
+}
+
+/** Tek kart: kapaliyken numara, acikken odul gorseli. */
+function cardEl(card, secilebilir) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `card${card.revealed ? ' open' : ''}`;
+  el.disabled = card.revealed || !secilebilir;
+
+  const inner = document.createElement('span');
+  inner.className = 'card-inner';
+
+  const back = document.createElement('span');
+  back.className = 'card-face card-back';
+  back.textContent = card.no;
+
+  const front = document.createElement('span');
+  front.className = 'card-face card-front';
+  if (card.revealed && card.prize) {
+    const img = document.createElement('img');
+    img.src = card.prize.image ?? '';
+    // Ad zaten altta yaziyor; gorsel yuklenmezse alt metni tekrar etmesin.
+    img.alt = '';
+    const ad = document.createElement('b');
+    ad.textContent = card.prize.name ?? '';
+    front.append(img, ad);
+    el.title = `${card.no}. kart — ${card.prize.name}${
+      card.winner?.gameNick ? ` · ${card.winner.gameNick}` : ''
+    }`;
+  } else {
+    front.textContent = card.no;
+  }
+
+  inner.append(back, front);
+  el.append(inner);
+
+  if (!el.disabled) {
+    el.title = `${card.no}. kartı aç`;
+    el.onclick = () => revealCard(card.no, el);
+  }
+  return el;
+}
+
+async function revealCard(no, el) {
+  el.disabled = true;
+  const secen = state.cardPicker;
+
+  const res = await post('/api/board/reveal', {
+    no,
+    at: secen?.at ?? null,
+    winner: secen ? { gameNick: secen.gameNick, kickUsername: secen.kickUsername } : null,
+  });
+
+  if (!res.ok) {
+    log(res.error ?? 'kart açılamadı', true);
+    el.disabled = false;
+    return;
+  }
+
+  // Sunucu yayini tahtayi zaten tazeliyor; burada yalnizca sonucu duyuruyoruz.
+  const ad = secen?.gameNick || secen?.kickUsername || '';
+  log(`${no}. kart açıldı — ${res.card.prize?.name ?? 'ödülsüz'}${ad ? ` · ${ad}` : ''}`);
+  state.cardPicker = null;
+  renderBoard();
+}
+
+$('board-close').onclick = hideBoard;
+$('btn-board').onclick = () => showBoard(null);
+$('btn-board-new').onclick = async () => {
+  const { total } = state.board ?? {};
+  if (total && !confirm('Yeni tahta kurulacak; açılmış kartlar dahil hepsi sıfırlanır. Devam?')) {
+    return;
+  }
+  const res = await post('/api/board/new');
+  if (res.ok) {
+    log(`tahta kuruldu — ${res.board.total} kart`);
+    showBoard(null);
+  }
+};
+
+// Kazanan karti uzerindeki "Kart Seçsin" tahtaya gecirir.
+$('winner-pick').onclick = () => showBoard();
+
 // Kazanan karti kapaninca katilimci listesine donuluyor; havuz yerinde
 // kaldigi icin cekilise kaldigi yerden devam edilebilir.
 $('winner-ok').onclick = hideOverlay;
@@ -1143,6 +1283,7 @@ async function spin(winners, onDone) {
   $('stage-hint').hidden = true;
   $('winner-card').hidden = true;
   $('slot').hidden = false;
+  hideBoard();
 
   // Seritte Kick adi degil OYUN NICKI donuyor: odul o karaktere gidiyor.
   // Bu turda kazanmis olanlar seride girmiyor: cekilise zaten giremiyorlar
@@ -1194,6 +1335,10 @@ function showWinnerCard(winners) {
     $('won-prize-name').textContent = prize.name;
     $('won-prize-name').href = prize.url;
   }
+
+  // Kart modunda odul henuz belli degil; kazanan tahtaya yonlendiriliyor.
+  const kart = kartModu() && state.board?.total > state.board?.revealed;
+  $('winner-pick').hidden = !kart;
 
   $('winner-card').hidden = false;
 }
