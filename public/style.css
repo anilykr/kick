@@ -301,6 +301,45 @@ h2.spaced { margin-top: 26px; }
 .modal-head h2 { margin: 0 0 16px; flex: 1; }
 .modal-head .icon-btn { margin-bottom: 16px; }
 
+/* ---------- tahta kurma penceresi ---------- */
+
+.board-picker { list-style: none; margin: 14px 0 0; padding: 0; max-height: 380px; overflow-y: auto; }
+.board-picker li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.board-picker li + li { border-top: 1px solid var(--border-soft); }
+.board-picker .name-cell { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.board-picker .name-cell b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-picker .name-cell .hint { margin: 0; font-size: 11px; white-space: nowrap; }
+/*
+ * Genislik kurali .prize-list'e ozeldi; burada girdi width:100% alip
+ * satiri eziyordu.
+ */
+.board-picker .count-input {
+  flex: 0 0 auto;
+  width: 84px;
+  margin-top: 0;
+  padding: 7px 8px;
+  text-align: center;
+}
+.board-picker .when { flex: 0 0 auto; font-size: 12px; }
+
+.board-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+.board-total { font-size: 15px; font-weight: 700; }
+
 /* ---------- katilimci profili ---------- */
 
 .profile-id {
@@ -824,7 +863,16 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
   background: linear-gradient(170deg, #fbf7ee 0%, #ece3d2 100%);
   color: #2f2413;
 }
-.card-front img { width: 62%; height: 52%; object-fit: contain; }
+/* Kart yuzundeki odul gorseli: kendi cercevesi yok, adet rozeti kalir. */
+.card-front .prize-thumb.kart {
+  width: 62%;
+  height: 52%;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+.card-front .prize-thumb.kart .qty { font-size: clamp(9px, 13cqw, 16px); }
+.card-front img { width: 100%; height: 100%; object-fit: contain; }
 .card-front b {
   font-size: clamp(8px, 11cqw, 13px);
   font-weight: 700;

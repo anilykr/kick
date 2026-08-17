@@ -213,14 +213,26 @@ Ayarlardaki **Çekiliş Modu** ile seçilir:
 
 ### Kart modu
 
-**ÖDÜL SAYISI = KART SAYISI.** Tahta ödül listesinden kurulur ve her kalem
-**adedi kadar** kart üretir: `Topaz ×6 + Sandık ×4 + Jeton ×2` → **12 kart**.
-Boş kart yoktur; her kartın arkasında bir ödül vardır. Kart sayısını
-ayarlamak için ödül adetlerini değiştirip **Tahtayı Kur** de.
+Tahtayı **Tahtayı Kur** penceresinde sen kurarsın: her ödülün karşısına o
+ödülden **kaç kart** olacağını yazarsın, altta toplam kart sayısı anlık
+görünür.
+
+> **Ödül listesindeki adet kart sayısı değildir.** `Topaz ×25` tek bir
+> ödüldür — kazanana 25 Topaz verilir. Bir kart o ödülün tamamını taşır;
+> aynı ödülden üç kart istiyorsan pencerede **3** yazarsın.
+
+```
+Topaz ×25          → 3 kart          Toplam 6 kart
+Büyücü Sandığı ×4  → 2 kart          (her kart kendi ödülünün tamamını verir)
+Doğa Jetonu ×2     → 1 kart
+```
+
+Boş kart yoktur; her kartın arkasında bir ödül vardır.
 
 Akış:
 
-1. **Tahtayı Kur** — kartlar karıştırılıp kapalı dizilir (`board.json`)
+1. **Tahtayı Kur** — hangi ödülden kaç kart olacağını seç; kartlar
+   karıştırılıp kapalı dizilir (`board.json`)
 2. **Çekilişi Çek** — çark döner, kazanan belli olur (ödül henüz yok)
 3. **🃏 Kart Seçsin** — tahta açılır, başlıkta "X kart seçiyor" yazar
 4. Kazanan chat'te kart numarasını söyler, **yayıncı o karta tıklar**

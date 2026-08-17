@@ -16,10 +16,12 @@ const FILE = path.join(
  * kapali kartlar durur, kazanan bir kart secer ve odul acildiginda ortaya
  * cikar.
  *
- * ODUL SAYISI = KART SAYISI: her kartin arkasinda bir odul var, bos kart
- * yok. Odul listesindeki her kalem ADEDI kadar kart uretir - "Topaz x3"
- * demek uc ayri kart demek, her biri bir Topaz. Boylece yayinci kart
- * sayisini odul listesinden dogal olarak belirler.
+ * Her kartin arkasinda bir odul var, bos kart yok. Hangi odulden KAC KART
+ * olacagini yayinci tahta penceresinde secer.
+ *
+ * Odul listesindeki "adet" kart sayisi DEGILDIR: "Topaz x25" tek bir odul,
+ * kazanana 25 Topaz verilir. Bir kart bu odulun tamamini tasir; ayni odulden
+ * uc kart istenirse yayinci uc der.
  *
  * Kapali kartlarin odulu panele HIC gonderilmez (bkz. publicList): tarayici
  * tarafinda durursa yayinda sizabilir.
@@ -44,16 +46,27 @@ export class Board {
   }
 
   /**
-   * Odul listesinden yeni tahta kurar ve kartlari karistirir.
-   * @param {Array<{id: string, name: string, count: number, image: string, url: string}>} prizes
+   * Secime gore yeni tahta kurar ve kartlari karistirir.
+   *
+   * @param {Array<{prize: object, cards: number}>} secimler
+   *   prize: odul kaydi (adediyle birlikte; kart o odulun tamamini tasir)
+   *   cards: bu odulden kac kart olacagi
    */
-  async build(prizes = []) {
+  async build(secimler = []) {
     const havuz = [];
-    for (const p of prizes) {
-      const adet = Math.max(1, Number(p.count) || 1);
-      // Adet kadar kart: her kart tek bir odul tasir.
-      for (let i = 0; i < adet; i += 1) {
-        havuz.push({ id: p.id, name: p.name, image: p.image ?? null, url: p.url ?? null });
+    for (const { prize, cards } of secimler) {
+      const kartSayisi = Math.max(0, Math.floor(Number(cards) || 0));
+      if (!prize || kartSayisi === 0) continue;
+
+      for (let i = 0; i < kartSayisi; i += 1) {
+        havuz.push({
+          id: prize.id,
+          name: prize.name,
+          // Odulun adedi kartla birlikte tasiniyor: "Topaz x25" tek kart.
+          count: Math.max(1, Number(prize.count) || 1),
+          image: prize.image ?? null,
+          url: prize.url ?? null,
+        });
       }
     }
 

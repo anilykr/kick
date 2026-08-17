@@ -254,9 +254,23 @@ async function handleApi(req, res, url, {
     }
 
     // --- kart modu ---
-    /** Odul listesinden yeni tahta kurar: her odul adedi kadar kart. */
+    /**
+     * Yeni tahta kurar. Hangi odulden kac KART olacagini panel gonderiyor:
+     * [{ id, cards }]. Odul listesindeki "adet" kart sayisi degil, kazanana
+     * verilecek miktardir - bir kart odulun tamamini tasir.
+     */
     case '/api/board/new': {
-      await board.build(prizes.list());
+      const liste = prizes.list();
+      const secimler = (Array.isArray(body.items) ? body.items : [])
+        .map((s) => ({
+          prize: liste.find((p) => String(p.id) === String(s.id)),
+          cards: s.cards,
+        }))
+        .filter((s) => s.prize && Number(s.cards) > 0);
+
+      if (secimler.length === 0) return json({ ok: false, error: 'kart seçilmedi' }, 400);
+
+      await board.build(secimler);
       return json({ ok: true, ...publishBoard(board, context, broadcast) });
     }
     case '/api/board/clear': {

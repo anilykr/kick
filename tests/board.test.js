@@ -11,9 +11,13 @@ const { WinnerLog } = await import('../src/winner-log.js');
 
 after(() => rm(DIR, { recursive: true, force: true }));
 
-const TOPAZ = { id: 'p1', name: 'Topaz', count: 3, image: 'topaz.gif', url: 'topaz' };
-const SANDIK = { id: 'p2', name: 'Sandık', count: 2, image: null, url: null };
-const TEK = { id: 'p3', name: 'Jeton', count: 1, image: null, url: null };
+// 'count' = kazanana verilecek adet (kart sayisi DEGIL).
+const TOPAZ = { id: 'p1', name: 'Topaz', count: 25, image: 'topaz.gif', url: 'topaz' };
+const SANDIK = { id: 'p2', name: 'Sandık', count: 1, image: null, url: null };
+const TEK = { id: 'p3', name: 'Jeton', count: 5, image: null, url: null };
+
+/** Kisayol: [odul, kacKart] ciftlerini build bicimine cevirir. */
+const sec = (...ciftler) => ciftler.map(([prize, cards]) => ({ prize, cards }));
 
 describe('Kart tahtası', () => {
   let board;
@@ -23,21 +27,33 @@ describe('Kart tahtası', () => {
     await board.load();
   });
 
-  test('ÖDÜL SAYISI = KART SAYISI: her adet bir kart', async () => {
-    await board.build([TOPAZ, SANDIK, TEK]);
-    // 3 + 2 + 1
+  test('KART SAYISINI YAYINCI SEÇER, ödülün adedi değil', async () => {
+    // Topaz x25 tek bir ödül; iki kart isteniyorsa tahtada 2 kart olur.
+    // Eskiden adet kart sayısı sanılıyor ve 25 kart üretiliyordu.
+    await board.build(sec([TOPAZ, 2]));
+    assert.equal(board.total, 2);
+    assert.equal(board.remaining, 2);
+  });
+
+  test('toplam kart = seçilen kart sayılarının toplamı', async () => {
+    await board.build(sec([TOPAZ, 3], [SANDIK, 2], [TEK, 1]));
     assert.equal(board.total, 6);
-    assert.equal(board.remaining, 6);
+  });
+
+  test('bir kart ödülün TAMAMINI taşır', async () => {
+    await board.build(sec([TOPAZ, 1]));
+    const kart = await board.reveal(1);
+    assert.equal(kart.prize.name, 'Topaz');
+    assert.equal(kart.prize.count, 25);
   });
 
   test('kartlar 1..N numaralanir, numara tekrarlanmaz', async () => {
-    const { cards } = await board.build([TOPAZ, SANDIK]);
+    const { cards } = await board.build(sec([TOPAZ, 3], [SANDIK, 2]));
     assert.deepEqual(cards.map((c) => c.no), [1, 2, 3, 4, 5]);
   });
 
-  test('oduller kartlara dagilir, hicbiri kaybolmaz', async () => {
-    await board.build([TOPAZ, SANDIK, TEK]);
-    // Hepsini acip sayalim.
+  test('secilen adetler kartlara dagilir, hicbiri kaybolmaz', async () => {
+    await board.build(sec([TOPAZ, 3], [SANDIK, 2], [TEK, 1]));
     const isimler = [];
     for (let no = 1; no <= board.total; no += 1) {
       isimler.push((await board.reveal(no)).prize.name);
@@ -48,16 +64,20 @@ describe('Kart tahtası', () => {
     assert.equal(say('Jeton'), 1);
   });
 
+  test('0 kart secilen odul tahtaya girmez', async () => {
+    await board.build(sec([TOPAZ, 2], [SANDIK, 0]));
+    assert.equal(board.total, 2);
+    for (let no = 1; no <= 2; no += 1) {
+      assert.equal((await board.reveal(no)).prize.name, 'Topaz');
+    }
+  });
+
   test('kartlar karisik dagitiliyor', async () => {
-    // Ayni sirayla cikma ihtimali dusuk; 20 kurulumda en az biri farkli olmali.
     const dizilimler = new Set();
     for (let i = 0; i < 20; i += 1) {
       const b = new Board();
       await b.load();
-      const { cards } = await b.build([
-        { ...TOPAZ, count: 5 },
-        { ...SANDIK, count: 5 },
-      ]);
+      await b.build(sec([TOPAZ, 5], [SANDIK, 5]));
       // Kapali kartlarin odulu disariya verilmiyor; ac ve sirayi oku.
       const sira = [];
       for (let no = 1; no <= 10; no += 1) sira.push((await b.reveal(no)).prize.name);
@@ -67,7 +87,7 @@ describe('Kart tahtası', () => {
   });
 
   test('KAPALI kartin odulu panele gonderilmez', async () => {
-    await board.build([TOPAZ]);
+    await board.build(sec([TOPAZ, 3]));
     const kapali = board.state().cards;
     assert.ok(kapali.every((c) => c.revealed === false));
     assert.ok(kapali.every((c) => !('prize' in c)), 'kapalı kartta ödül sızıyor');
@@ -79,27 +99,27 @@ describe('Kart tahtası', () => {
   });
 
   test('acilan kart bir daha acilmaz', async () => {
-    await board.build([TOPAZ]);
+    await board.build(sec([TOPAZ, 3]));
     assert.ok(await board.reveal(2));
     assert.equal(await board.reveal(2), null);
     assert.equal(board.remaining, board.total - 1);
   });
 
   test('olmayan kart numarasi null doner', async () => {
-    await board.build([TEK]);
+    await board.build(sec([TEK, 1]));
     assert.equal(await board.reveal(99), null);
     assert.equal(await board.reveal(0), null);
   });
 
   test('karti kimin actigi kaydedilir', async () => {
-    await board.build([TOPAZ]);
+    await board.build(sec([TOPAZ, 1]));
     const kart = await board.reveal(1, { gameNick: 'Kral Ahmet', kickUsername: 'ali' });
     assert.equal(kart.winner.gameNick, 'Kral Ahmet');
     assert.equal(board.state().cards[0].winner.kickUsername, 'ali');
   });
 
   test('tahta diske yazilir ve yeniden yuklenir', async () => {
-    await board.build([TOPAZ, SANDIK]);
+    await board.build(sec([TOPAZ, 3], [SANDIK, 2]));
     await board.reveal(1, { gameNick: 'Rionide', kickUsername: 'rionide' });
 
     const yeni = new Board();
@@ -110,22 +130,22 @@ describe('Kart tahtası', () => {
   });
 
   test('yeni tahta eskisini tamamen degistirir', async () => {
-    await board.build([TOPAZ, SANDIK]);
+    await board.build(sec([TOPAZ, 3], [SANDIK, 2]));
     await board.reveal(1);
-    await board.build([TEK]);
+    await board.build(sec([TEK, 1]));
 
     assert.equal(board.total, 1);
     assert.equal(board.remaining, 1);
   });
 
-  test('bos odul listesi bos tahta verir', async () => {
+  test('bos secim bos tahta verir', async () => {
     await board.build([]);
     assert.equal(board.total, 0);
     assert.equal(await board.reveal(1), null);
   });
 
   test('temizlenen tahta bos doner', async () => {
-    await board.build([TOPAZ]);
+    await board.build(sec([TOPAZ, 2]));
     await board.clear();
     assert.equal(board.total, 0);
     assert.deepEqual(board.state().cards, []);

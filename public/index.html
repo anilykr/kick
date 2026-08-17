@@ -248,6 +248,31 @@
   </div>
 </div>
 
+<!-- ---------------- Tahta kurma penceresi ---------------- -->
+<div id="board-modal" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Tahtayı Kur</h2>
+      <button id="board-modal-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+
+    <p class="hint">
+      Hangi ödülden <b>kaç kart</b> olacağını seç. Bir kart ödülün tamamını
+      verir — <code>Topaz ×25</code> yazan bir kart, kazanana 25 Topaz demektir.
+    </p>
+
+    <ul id="board-picker" class="board-picker"></ul>
+    <p id="board-picker-empty" class="hint center" hidden>
+      Önce <b>🎁 Ödüller</b> penceresinden ödül ekle.
+    </p>
+
+    <div class="board-modal-foot">
+      <span id="board-total" class="board-total">0 kart</span>
+      <button id="board-build" class="btn green">Tahtayı Kur</button>
+    </div>
+  </div>
+</div>
+
 <!-- ---------------- Katılımcı profili ---------------- -->
 <div id="profile-modal" class="modal" hidden>
   <div class="modal-card">

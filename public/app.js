@@ -730,6 +730,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   // Profil digerlerinin ustunde acildigi icin once o kapanir.
   if (!$('profile-modal').hidden) return closeProfile();
+  if (!$('board-modal').hidden) return closeBoardModal();
   if (!$('prize-modal').hidden) closePrizes();
   if (!$('history-modal').hidden) closeHistory();
 });
@@ -1226,13 +1227,11 @@ function guncelleKart(el, card, secilebilir, { ilk = false } = {}) {
     if (!front.dataset.dolu) {
       front.replaceChildren();
       if (card.prize) {
-        const img = document.createElement('img');
-        img.src = card.prize.image ?? '';
-        // Ad zaten altta yaziyor; gorsel yuklenmezse alt metni tekrarlamasin.
-        img.alt = '';
+        // Bir kart odulun TAMAMINI verir; adet rozeti gorselin uzerinde.
+        front.append(prizeThumb(card.prize, 'kart'));
         const ad = document.createElement('b');
         ad.textContent = card.prize.name ?? '';
-        front.append(img, ad);
+        front.append(ad);
       } else {
         front.textContent = card.no;
       }
@@ -1331,16 +1330,89 @@ async function revealCard(no, el) {
 
 $('board-close').onclick = hideBoard;
 $('btn-board').onclick = () => showBoard(null);
-$('btn-board-new').onclick = async () => {
+
+/* ---------- tahta kurma penceresi ---------- */
+
+/**
+ * Hangi odulden kac KART olacagini burada seciyoruz.
+ *
+ * Odul listesindeki "adet" kart sayisi degil: "Topaz x25" tek bir odul,
+ * kazanana 25 Topaz gider. Bir kart o odulun tamamini tasir.
+ */
+const openBoardModal = () => { $('board-modal').hidden = false; renderBoardPicker(); };
+const closeBoardModal = () => { $('board-modal').hidden = true; };
+
+$('btn-board-new').onclick = openBoardModal;
+$('board-modal-close').onclick = closeBoardModal;
+$('board-modal').addEventListener('click', (e) => {
+  if (e.target === $('board-modal')) closeBoardModal();
+});
+
+function renderBoardPicker() {
+  const oduller = state.prizes ?? [];
+  $('board-picker-empty').hidden = oduller.length > 0;
+
+  $('board-picker').replaceChildren(
+    ...oduller.map((p) => {
+      const li = document.createElement('li');
+      li.append(prizeThumb(p));
+
+      const cell = document.createElement('span');
+      cell.className = 'name-cell';
+      const ad = document.createElement('b');
+      ad.textContent = p.name;
+      const alt = document.createElement('span');
+      alt.className = 'hint';
+      alt.textContent = `kart başına ${p.count ?? 1} adet`;
+      cell.append(ad, alt);
+
+      const sayi = document.createElement('input');
+      sayi.type = 'number';
+      sayi.className = 'count-input';
+      sayi.min = '0';
+      sayi.max = '200';
+      sayi.value = '0';
+      sayi.dataset.id = p.id;
+      sayi.title = `${p.name} ödülünden kaç kart olsun`;
+      sayi.oninput = updateBoardTotal;
+
+      const etiket = document.createElement('span');
+      etiket.className = 'when';
+      etiket.textContent = 'kart';
+
+      li.append(cell, sayi, etiket);
+      return li;
+    }),
+  );
+  updateBoardTotal();
+}
+
+const boardSecimleri = () =>
+  [...$('board-picker').querySelectorAll('input')]
+    .map((el) => ({ id: el.dataset.id, cards: Number(el.value) || 0 }))
+    .filter((s) => s.cards > 0);
+
+function updateBoardTotal() {
+  const toplam = boardSecimleri().reduce((t, s) => t + s.cards, 0);
+  $('board-total').textContent = `${toplam} kart`;
+  $('board-build').disabled = toplam === 0;
+}
+
+$('board-build').onclick = async () => {
+  const items = boardSecimleri();
+  if (items.length === 0) return;
+
   const { total } = state.board ?? {};
   if (total && !confirm('Yeni tahta kurulacak; açılmış kartlar dahil hepsi sıfırlanır. Devam?')) {
     return;
   }
-  const res = await post('/api/board/new');
-  if (res.ok) {
-    log(`tahta kuruldu — ${res.board.total} kart`);
-    showBoard(null);
-  }
+
+  const res = await post('/api/board/new', { items });
+  if (!res.ok) return log(res.error ?? 'tahta kurulamadı', true);
+
+  log(`tahta kuruldu — ${res.board.total} kart`);
+  closeBoardModal();
+  showBoard(null);
 };
 
 // Kazanan karti uzerindeki "Kart Seçsin" tahtaya gecirir.
