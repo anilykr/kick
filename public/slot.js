@@ -13,6 +13,65 @@ const STEP = CELL + GAP;
 const MIN_CELLS = 40;      // serit en az bu kadar hucre olmali
 const WINNER_AT = 32;      // kazananin serit icindeki yeri (sondan once)
 
+/**
+ * Havuzu karistirarak istenen uzunluga tamamlar.
+ *
+ * Serit havuzdan uzun oldugu icin isimler tekrar eder; ama AYNI ISIM YAN
+ * YANA gelmemeli - iki kez katilmis gibi gorunuyordu. Tur sinirinda (bir
+ * karisimin sonu ile digerinin basi) bu kolayca oluyordu, o yuzden her tur
+ * eklerken bas eleman oncekiyle ayniysa takas ediliyor.
+ *
+ * Tek isim varsa tekrar kacinilmaz; o durumda kural uygulanmaz.
+ */
+export function stripNames(names, length) {
+  const out = [];
+  if (names.length === 0) return out;
+
+  while (out.length < length) {
+    const shuffled = karistir(names);
+
+    // Tur sinirinda ayni isim art arda gelmesin.
+    if (out.length > 0 && names.length > 1 && shuffled[0] === out.at(-1)) {
+      const j = 1 + Math.floor(Math.random() * (shuffled.length - 1));
+      [shuffled[0], shuffled[j]] = [shuffled[j], shuffled[0]];
+    }
+    out.push(...shuffled);
+  }
+  return out.slice(0, length);
+}
+
+/**
+ * Kazanani seride yerlestirir. Yerlestirdigimiz yerde komsusu da ayni isim
+ * olabiliyordu; komsulari havuzdaki baska bir isimle degistiriyoruz.
+ */
+export function placeWinner(cells, index, winner, names) {
+  cells[index] = winner;
+  if (names.length < 2) return cells;
+
+  const baskaIsim = () => {
+    const digerleri = names.filter((n) => n !== winner);
+    if (digerleri.length === 0) return null;
+    return digerleri[Math.floor(Math.random() * digerleri.length)];
+  };
+
+  for (const komsu of [index - 1, index + 1]) {
+    if (komsu < 0 || komsu >= cells.length) continue;
+    if (cells[komsu] !== winner) continue;
+    const yeni = baskaIsim();
+    if (yeni) cells[komsu] = yeni;
+  }
+  return cells;
+}
+
+function karistir(names) {
+  const out = names.slice();
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export class Slot {
   #strip;
   #viewport;
@@ -27,7 +86,7 @@ export class Slot {
   preview(names) {
     this.#reset();
     if (names.length === 0) return;
-    this.#fill(this.#repeat(names, MIN_CELLS));
+    this.#fill(stripNames(names, MIN_CELLS));
     this.#translate(0, false);
   }
 
@@ -41,9 +100,8 @@ export class Slot {
     this.#reset();
 
     // Serit: kazanani sabit bir noktaya koyup gerisini havuzdan dolduruyoruz.
-    const cells = this.#repeat(names, Math.max(MIN_CELLS, WINNER_AT + 8));
-    cells[WINNER_AT] = winner;
-    this.#fill(cells);
+    const cells = stripNames(names, Math.max(MIN_CELLS, WINNER_AT + 8));
+    this.#fill(placeWinner(cells, WINNER_AT, winner, names));
 
     // Hucre ortasini goruntunun ortasina getir.
     const center = this.#viewport.clientWidth / 2 - CELL / 2;
@@ -89,22 +147,6 @@ export class Slot {
   #translate(px, animated) {
     if (!animated) this.#strip.style.transition = 'none';
     this.#strip.style.transform = `translate3d(${-px}px, 0, 0)`;
-  }
-
-  /** Havuzu karistirarak istenen uzunluga tamamlar. */
-  #repeat(names, length) {
-    const out = [];
-    while (out.length < length) {
-      // Her turda karistirmak seridin tekrar eden bir desen gibi
-      // gorunmesini engelliyor.
-      const shuffled = names.slice();
-      for (let i = shuffled.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-      }
-      out.push(...shuffled);
-    }
-    return out.slice(0, length);
   }
 
   #fill(cells) {

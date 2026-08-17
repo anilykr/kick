@@ -1117,6 +1117,18 @@ function hideOverlay() {
 $('winner-ok').onclick = hideOverlay;
 
 /**
+ * Carkta donecek isimler: havuzda olup bu turda HENUZ KAZANMAMIS olanlar.
+ * Kazananlar havuzdan dusmuyor (yayinci listede gorsun diye), yalnizca
+ * cekilise giremiyorlar; serit de bunu yansitmali.
+ */
+function adaylar() {
+  const won = new Set(state.wonThisRound.map((u) => u.toLowerCase()));
+  return state.participants
+    .filter((p) => !won.has(p.username.toLowerCase()))
+    .map(displayName);
+}
+
+/**
  * Carki dondurur. Kazanan yalnizca cark durunca ortaya cikar: bu sirada
  * gelen liste/kayit guncellemeleri renderWinners() icinde bekletiliyor,
  * yoksa sag sutun sonucu carktan once gosterirdi.
@@ -1133,8 +1145,12 @@ async function spin(winners, onDone) {
   $('slot').hidden = false;
 
   // Seritte Kick adi degil OYUN NICKI donuyor: odul o karaktere gidiyor.
-  const names = state.participants.map(displayName);
-  await slot.spin(names, displayName(winners[0]));
+  // Bu turda kazanmis olanlar seride girmiyor: cekilise zaten giremiyorlar
+  // (sunucudaki #wonThisRound), carkta gorunmeleri "yeniden kazanabilir"
+  // izlenimi veriyordu.
+  const kazanan = displayName(winners[0]);
+  const names = adaylar();
+  await slot.spin(names.length ? names : [kazanan], kazanan);
 
   showWinnerCard(winners);
   state.animating = false;

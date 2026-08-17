@@ -38,7 +38,9 @@ doğrudan chat'e bağlanır.
 - **Ödül iptali** — kazanan satırındaki `✕` kazanma kaydını siler ve kişiyi
   çekilişe geri alır; iptal edilen kazanma bekleme süresini ve profil
   istatistiklerini de artık etkilemez
-- **Slot makinesi** — isimler kayar, yavaşlar, kazanan ortadaki işaretçide durur
+- **Slot makinesi** — isimler kayar, yavaşlar, kazanan ortadaki işaretçide
+  durur. Şeritte yalnızca **o turda henüz kazanmamış** olanlar döner ve aynı
+  isim yan yana gelmez
 - **TXT dışa aktarım** — günün kazananları ödüle göre gruplanmış olarak (aşağıda)
 - **Kelime + oyun nicki ile katılım** — `kutu Rionide` (aşağıda)
 - Kazananın oyun profiline giden **ⓘ** butonu
@@ -53,7 +55,6 @@ doğrudan chat'e bağlanır.
   art arda tekrarlanır, aynı turda kazanan yeniden çıkmaz
 - Kazanan onayı (varsayılan **kapalı**): açılırsa kazanan süre içinde chat'e
   yazmazsa yeniden çekilir
-- Çark animasyonu (≤24 katılımcı) veya isim kaydırma (kalabalık listelerde)
 - Kazananı chat'e otomatik duyurma (opsiyonel, OAuth gerekir)
 
 ## Oyun nicki mantığı
@@ -398,6 +399,7 @@ kontrolü (ağ gerektiriyor) ve panel arayüzü.
 | [tests/profile.test.js](tests/profile.test.js) | Katılım sayacı ve profil birleştirme |
 | [tests/stores.test.js](tests/stores.test.js) | Men listesi ve kazanan kaydı (diske yazan) |
 | [tests/export.test.js](tests/export.test.js) | Kazanan listesi dışa aktarımı |
+| [tests/slot.test.js](tests/slot.test.js) | Çark şeridi (yan yana tekrar, kazananın yeri) |
 
 ## Dosyalar
 
