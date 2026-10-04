@@ -1,6 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWinnerExport, exportFilename, localDay } from '../src/export.js';
+import {
+  buildWinnerExport, exportFilename, localDay,
+  buildParticipantsExport, participantsFilename,
+} from '../src/export.js';
+import { makeGiveaway, msg } from './helpers.js';
 
 const kayit = (gameNick, prize, gunOnce = 0) => ({
   gameNick,
@@ -68,5 +72,28 @@ describe('Kazanan listesi disari aktarimi', () => {
 
   test('gun yerel saate gore hesaplanir (UTC kaymasi olmamali)', () => {
     assert.match(localDay(), /^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('Katilimci listesi disari aktarimi', () => {
+  test('kazanan listesi gibi: katilim sirasiyla satir basina bir oyun nicki, nick yoksa Kick adi', () => {
+    const g = makeGiveaway({ settings: { requireGameNick: false } });
+    g.handleMessage(msg('ali', 'kutu Kral Ahmet', { sub: true, months: 5 }));
+    g.handleMessage(msg('veli', 'kutu Rionide'));
+    g.handleMessage(msg('ayse', 'kutu'));
+
+    assert.deepEqual(buildParticipantsExport(g.snapshot().participants), {
+      text: 'Kral Ahmet\nRionide\nayse\n',
+      count: 3,
+    });
+  });
+
+  test('havuz bossa cikti bos olur', () => {
+    assert.deepEqual(buildParticipantsExport([]), { text: '', count: 0 });
+  });
+
+  test('dosya adi kazanan listesiyle ayni bicimde gune gore kurulur', () => {
+    assert.equal(participantsFilename('2026-10-04'), 'katilimcilar-2026-10-04.txt');
+    assert.match(participantsFilename(), /^katilimcilar-\d{4}-\d{2}-\d{2}\.txt$/);
   });
 });

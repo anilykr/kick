@@ -75,3 +75,18 @@ function prizeTitle(prize) {
 export function exportFilename(day) {
   return `kazananlar-${day ?? 'tumu'}.txt`;
 }
+
+/**
+ * Havuzdaki katilimcilar, katilim sirasiyla. Kazanan listesiyle ayni mantik:
+ * satir basina bir oyun nicki (nick yoksa Kick adi).
+ *
+ * @param {Array<object>} participants giveaway.snapshot().participants
+ */
+export function buildParticipantsExport(participants) {
+  const satirlar = participants.map((p) => p.gameNick || p.username);
+  return { text: satirlar.length ? `${satirlar.join('\n')}\n` : '', count: satirlar.length };
+}
+
+export function participantsFilename(day = localDay()) {
+  return `katilimcilar-${day}.txt`;
+}

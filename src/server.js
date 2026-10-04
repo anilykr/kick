@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fetchPrize } from './prize-scraper.js';
-import { buildWinnerExport, exportFilename, localDay } from './export.js';
+import {
+  buildWinnerExport, exportFilename, localDay,
+  buildParticipantsExport, participantsFilename,
+} from './export.js';
 import { buildProfile } from './profile.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -48,6 +51,7 @@ export function createServer({
       // Indirme baglantisi normal bir GET; dosya olarak inmesi icin
       // API anahtarindan once ele aliniyor.
       if (url.pathname === '/api/export.txt') return handleExport(url, res, winnerLog);
+      if (url.pathname === '/api/participants.txt') return handleParticipantsExport(res, giveaway);
       if (url.pathname === '/api/profile') {
         // Panelde isme tiklayinca acilan ozet.
         const profile = buildProfile(
@@ -115,6 +119,16 @@ function publishPrizes(prizes, context, broadcast) {
   Object.assign(context, stateNow);
   broadcast?.({ type: 'prizes', ...stateNow });
   return stateNow;
+}
+
+/** Su anki cekilis havuzunu kazanan listesiyle ayni bicimde TXT olarak indirir. */
+function handleParticipantsExport(res, giveaway) {
+  const { text } = buildParticipantsExport(giveaway.snapshot().participants);
+  res.writeHead(200, {
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${participantsFilename()}"`,
+  });
+  res.end(text || 'Havuzda katılımcı yok.\n');
 }
 
 /** Gunun kazananlarini odule gore gruplanmis metin dosyasi olarak indirir. */

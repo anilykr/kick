@@ -557,6 +557,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 }
 .export-row input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.7); cursor: pointer; }
 .export-row .btn { flex: 0 0 auto; }
+.participants-export { justify-content: flex-end; }
 .head-actions { display: flex; align-items: center; gap: 10px; }
 .btn:hover:not(:disabled) { filter: brightness(1.08); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
