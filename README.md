@@ -245,6 +245,46 @@ Akış:
 Tahta çekilişler arası kalıcıdır: her kazanan bir kart açar, kartlar azalır.
 Yeni tahta kurmak eskisini tamamen sıfırlar.
 
+### Oyunlar sahnesi (localhost:3001)
+
+Ana panelden bağımsız, yayında gösterilecek ayrı ekran. Bot açılınca
+kendiliğinden <http://localhost:3001> adresinde başlar (port: `.env` →
+`KART_PORT`); tek başına `npm run kart` ile de çalışır.
+
+**İlk ekran oyun menüsüdür.** Kart seçme oyunu burada **Tüm Kart Nadirleri**
+adıyla durur; **+ Yeni oyun** ile kendi ödülleri ve tahtası olan başka oyunlar
+eklenir. Oyunun üstüne gelince ✎ (yeniden adlandır) ve 🗑 (sil) çıkar. Oyunun
+içinde sol alttaki **←** menüye döner. Açık oyun adres çubuğunda durur
+(`#oyun/…`), sayfa yenilenince aynı oyun açılır.
+
+**Hafıza:** oyunlar, ödülleri ve tahtaları (hangi kart açık, hangisinin
+arkasında ne var) `kart-oyunlari.json` dosyasında saklanır. Sayfa yenilense,
+tarayıcı verisi silinse, başka tarayıcıdan açılsa ya da bot yeniden başlasa da
+kaybolmaz. Kayıt sürüm numaralıdır: iki sekme açıksa biri diğerinin
+değişikliğini sessizce ezmez, eski sekme güncel hali yükler.
+
+> İlk sürümde ödüller yalnızca tarayıcıda duruyordu. Her tarayıcı bu eski
+> kaydı ilk açılışta bir kez **Tüm Kart Nadirleri** oyununa aktarır; hiçbir
+> oyunun üzerine yazmaz, eski kayıt da yedek olarak yerinde kalır.
+
+Kart oyununun akışı: klasik çekilişte kart kazanan kişi → 3001'e geç → kişi
+bir numara söyler → karta tıkla → kart ortada büyüyüp döner, ödül görünür →
+tıklayınca tahtaya döner ve açık kalır.
+
+- Kart arkasında Dragons War logosu (`kart-sahnesi/logo.webp`) ve altında numara var
+- **⚙ Ödüller** — ana paneldeki gibi eşya bağlantısı + adet girip **Çek**
+  ile ad ve görsel otomatik gelir (ana ödül listesine yazılmaz). Her satır bir
+  ödül + kaç kart olacağı; "Ana paneldeki ödüllerden ekle" ile ana listedeki
+  ödüller (görseliyle) tek tıkla eklenir. "Tahtayı kur ve karıştır" kartları dağıtır
+- **🔀 Karıştır** — yalnızca kapalı kartları ortada toplayıp karıştırır ve
+  yeniden dağıtır; açık kartlar yerinde kalır
+- **↺ Hepsini kapat** — tüm kartları kapatıp baştan karıştırır
+- Numara kartın yerine aittir; karıştırınca değişen arkasındaki ödüldür.
+  Kapalı kartın ödülü açılana kadar sayfaya yazılmaz
+
+Ana sistemin hiçbir kaydına (kazananlar, `board.json`, ödüller) yazmaz.
+Kod: `src/kart-sunucu.js` ve `kart-sahnesi/`.
+
 ## Ayarlar havuzu boşaltmaz
 
 Hiçbir ayar değişikliği katılımcı listesini silmez — **anahtar kelime dahil**.

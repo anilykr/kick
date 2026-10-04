@@ -10,6 +10,7 @@ import { ParticipationStats } from './stats.js';
 import { Board } from './board.js';
 import { createServer } from './server.js';
 import { getAccessToken } from './oauth.js';
+import { startKartServer } from './kart-sunucu.js';
 
 // Kanal sabit; .env ile gerekirse degistirilebilir.
 const DEFAULT_CHANNEL = 'rionide';
@@ -213,13 +214,25 @@ giveaway.on('announce', async (text) => {
   }
 });
 
+server.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  // Genelde bot zaten baska bir pencerede acik; yigin izi yerine ne yapilacagini soyle.
+  console.error(`\n❌ ${PORT} portu kullanımda — bot büyük ihtimalle başka bir pencerede zaten açık.`);
+  console.error('   Önce o pencereyi kapat, sonra yeniden başlat.\n');
+  process.exit(1);
+});
+
 server.listen(PORT, () => {
   console.log(`\n🎁 Kontrol paneli: http://localhost:${PORT}\n`);
 });
 
+// Ayri kart secme sahnesi; ana panelle yalnizca odul listesini (salt okunur) paylasiyor.
+const kartServer = startKartServer();
+
 const shutdown = () => {
   console.log('\nkapatiliyor...');
   chat?.disconnect();
+  kartServer.close();
   server.close(() => process.exit(0));
   // Acik SSE baglantilari yuzunden server.close() bekleyebilir.
   setTimeout(() => process.exit(0), 1000).unref();

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oyunlar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sahne.css">
+</head>
+<body>
+  <div class="masa">
+    <div class="cerceve-cizgi" aria-hidden="true"></div>
+
+    <!-- ---------- ilk menu: oyun secimi ---------- -->
+    <section class="menu" id="menu" hidden>
+      <header class="menu-baslik">
+        <h1>Oyunlar</h1>
+        <p>Bir oyun seç</p>
+      </header>
+      <div class="oyun-listesi" id="oyun-listesi"></div>
+    </section>
+
+    <!-- ---------- kart oyunu ---------- -->
+    <section class="oyun" id="oyun" hidden>
+      <header class="baslik" id="baslik">Bir kart seç</header>
+
+      <main class="tahta" id="tahta"></main>
+
+      <div class="bos" id="bos" hidden>
+        <p>Henüz tahta kurulmadı.</p>
+        <button class="dugme ana" id="bos-kur">Ödülleri ayarla</button>
+      </div>
+
+      <nav class="kontroller">
+        <button class="yuvarlak" id="menuye-don" title="Oyunlar menüsüne dön">←</button>
+        <button class="yuvarlak" id="ayarlar-ac" title="Ödüller / tahtayı kur">⚙</button>
+        <button class="dugme" id="karistir" title="Kapalı kartların yerini karıştır">🔀 Karıştır</button>
+        <button class="dugme hafif" id="kapat-hepsi" title="Tüm kartları kapatıp yeniden karıştır">↺ Hepsini kapat</button>
+        <span class="sayac" id="sayac"></span>
+      </nav>
+    </section>
+
+    <p class="durum-mesaji" id="durum-mesaji">Yükleniyor…</p>
+
+    <button class="yuvarlak tam-ekran" id="tam-ekran" title="Tam ekran">⛶</button>
+  </div>
+
+  <!-- Acilan kartin buyutuldugu sahne -->
+  <div class="sahne" id="sahne" hidden></div>
+
+  <!-- Odul ayarlari -->
+  <div class="pencere-arka" id="ayarlar" hidden>
+    <section class="pencere" role="dialog" aria-labelledby="ayar-baslik">
+      <header>
+        <h2 id="ayar-baslik">Ödüller</h2>
+        <button class="kapat" id="ayarlar-kapat" title="Kapat">✕</button>
+      </header>
+
+      <div class="link-formu">
+        <input type="text" id="link-url" placeholder="Eşya bağlantısı: https://dwar.gen.tr/artifact_info.php?artikul_id=…">
+        <input type="number" id="link-adet" min="1" max="999999" value="1" title="Eşya adedi (örn. 25 → “Topaz x25”)">
+        <button class="dugme ana kucuk" id="link-cek">Çek</button>
+      </div>
+      <p class="ipucu hata" id="link-hata" hidden></p>
+
+      <p class="ipucu">Her satır bir ödül; yanındaki sayı o ödülden kaç kart olacağı.</p>
+      <div class="odul-satirlari" id="odul-satirlari"></div>
+      <button class="dugme hafif kucuk" id="satir-ekle">+ Ödül ekle</button>
+
+      <details class="ana-liste" id="ana-liste">
+        <summary>Ana paneldeki ödüllerden ekle</summary>
+        <div class="cipler" id="cipler"><span class="ipucu">yükleniyor…</span></div>
+      </details>
+
+      <footer>
+        <span id="toplam">0 kart</span>
+        <button class="dugme ana" id="tahta-kur">Tahtayı kur ve karıştır</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Oyun adi (yeni oyun / yeniden adlandirma) -->
+  <div class="pencere-arka" id="ad-penceresi" hidden>
+    <form class="pencere dar" id="ad-formu" role="dialog" aria-labelledby="ad-baslik">
+      <header>
+        <h2 id="ad-baslik">Yeni oyun</h2>
+        <button class="kapat" type="button" id="ad-iptal-x" title="Kapat">✕</button>
+      </header>
+      <input type="text" id="ad-girdi" class="tek-girdi" maxlength="60" placeholder="Oyunun adı" required>
+      <footer>
+        <button class="dugme hafif" type="button" id="ad-iptal">İptal</button>
+        <button class="dugme ana" type="submit" id="ad-tamam">Kaydet</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="bildirim" id="bildirim" role="status" hidden></div>
+
+  <script src="sahne.js"></script>
+</body>
+</html>

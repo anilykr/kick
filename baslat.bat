@@ -26,9 +26,23 @@ if exist ".env" (
 REM Satir sonundaki bosluklari temizle
 for /f "tokens=* delims= " %%P in ("!PORT!") do set "PORT=%%P"
 
+REM --- Bot zaten aciksa ikinci kopyayi baslatma, paneli ac ---
+REM Ayni portu iki surec dinleyemez; ikinci pencere hata verip kapanirdi.
+netstat -ano | findstr /R /C:":!PORT! .*LISTENING" >nul
+if not errorlevel 1 (
+    echo.
+    echo  Bot zaten acik ^(port !PORT! kullanimda^). Panel tarayicida aciliyor.
+    echo  Yeniden baslatmak istiyorsan once acik olan bot penceresini kapat.
+    echo.
+    start "" "http://localhost:!PORT!"
+    pause
+    exit /b 0
+)
+
 echo.
 echo  Kick Cekilis Botu baslatiliyor...
 echo  Panel: http://localhost:!PORT!
+echo  Oyunlar: http://localhost:3001
 echo.
 
 REM --- Sunucu ayaga kalkinca tarayiciyi ac ---
