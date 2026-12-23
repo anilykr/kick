@@ -11,7 +11,7 @@ import { EventEmitter } from 'node:events';
  * baglanti aniden kesilirse guncel degeri kick.com'un network isteklerinden
  * almak gerekebilir.
  */
-const PUSHER_APP_KEY = '32cbd69e4b950bf97679';
+const PUSHER_APP_KEY = '34bf7a0ff419a2a775b9';
 const PUSHER_URL =
   `wss://ws-us2.pusher.com/app/${PUSHER_APP_KEY}` +
   '?protocol=7&client=js&version=8.4.0&flash=false';
@@ -80,7 +80,7 @@ export class KickChatClient extends EventEmitter {
     ws.addEventListener('close', (ev) => {
       this.#clearTimers();
       if (this.#closedByUser) return;
-      this.emit('status', { state: 'disconnected', detail: `kod ${ev.code}` });
+      this.emit('status', { state: 'disconnected', detail: `kod ${ev.code}${ev.reason ? `: ${ev.reason}` : ''}` });
       this.#scheduleReconnect();
     });
   }
